@@ -32,6 +32,7 @@
   let config = $state<AppConfig | null>(null);
   let runtime = $state<RuntimeState | null>(null);
   let baseRegion = $state<Region | null>(null);
+  let viewport = $state<OverlayActivatePayload["viewport"]>();
   let clickAction = $state<ClickAction | null>(null);
   let dragStartPoint = $state<Point | null>(null);
   let actionHintVisible = $state(false);
@@ -121,6 +122,9 @@
     actionHintTimer = setTimeout(() => {
       actionHintVisible = false;
       actionHintTimer = null;
+      if (viewport) {
+        draw();
+      }
     }, timeoutMs);
   }
 
@@ -220,12 +224,13 @@
       return;
     }
 
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const scale = window.devicePixelRatio || 1;
-    canvas.width = Math.floor(width * scale);
-    canvas.height = Math.floor(height * scale);
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const width = viewport?.width ?? window.innerWidth;
+    const height = viewport?.height ?? window.innerHeight;
+    const scale = viewport?.scale ?? (window.devicePixelRatio || 1);
+    const bitmapScale = viewport ? 1 : scale;
+    canvas.width = Math.floor(width * bitmapScale);
+    canvas.height = Math.floor(height * bitmapScale);
+    ctx.setTransform(bitmapScale, 0, 0, bitmapScale, 0, 0);
 
     ctx.clearRect(0, 0, width, height);
 
@@ -359,6 +364,52 @@
       const y = regionY + (row + 0.5) * cellH;
       ctx.fillText(display.keys[index].toUpperCase(), x, y);
     }
+
+    if (viewport) {
+      if (actionHintVisible) {
+        const label = actionLabel(clickAction);
+        const fontSize = Math.max(24, Math.min(34, width * 0.032));
+        ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+        ctx.shadowBlur = 0;
+        const hintWidth = ctx.measureText(label).width + 36;
+        const hintHeight = fontSize + 24;
+        ctx.beginPath();
+        ctx.roundRect(
+          (width - hintWidth) / 2,
+          (height - hintHeight) / 2,
+          hintWidth,
+          hintHeight,
+          hintHeight / 2,
+        );
+        ctx.fillStyle = withAlpha(
+          config.overlay.maskColor,
+          0.22,
+          "rgba(0, 0, 0, 0.22)",
+        );
+        ctx.fill();
+        ctx.strokeStyle = withAlpha(
+          config.overlay.lineColor,
+          0.14,
+          "rgba(255, 255, 255, 0.14)",
+        );
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = withAlpha(
+          config.overlay.textColor,
+          0.9,
+          "rgba(255, 255, 255, 0.9)",
+        );
+        ctx.fillText(label, width / 2, height / 2);
+      }
+
+      const png = canvas.toDataURL("image/png").split(",", 2)[1];
+      if (png) {
+        void invoke("present_overlay_frame", {
+          frameId: viewport.frameId,
+          png,
+        }).catch((error) => console.error("Could not present overlay", error));
+      }
+    }
   }
 
   async function handleKey(key: string) {
@@ -393,7 +444,7 @@
       } catch {
         await invoke("close_overlay");
       } finally {
-        if (!continueOverlay) {
+        if (!continueOverlay && !viewport) {
           await currentWindow.hide();
         }
       }
@@ -402,7 +453,9 @@
 
     if (result.state.done) {
       await invoke("close_overlay");
-      await currentWindow.hide();
+      if (!viewport) {
+        await currentWindow.hide();
+      }
     }
   }
 
@@ -420,6 +473,7 @@
           setLocale(resolveLocalePreference(event.payload.config.app.locale));
           config = event.payload.config;
           baseRegion = event.payload.region;
+          viewport = event.payload.viewport;
           dragStartPoint = event.payload.drag?.startPoint ?? null;
           runtime = createInitialState(
             event.payload.config,
@@ -440,6 +494,9 @@
             dragStartPoint = null;
           }
           showActionHint();
+          if (viewport) {
+            draw();
+          }
         },
       );
 
@@ -457,6 +514,14 @@
           draw();
         },
       );
+
+      if (
+        (navigator.platform || navigator.userAgent)
+          .toLowerCase()
+          .includes("linux")
+      ) {
+        await invoke("overlay_renderer_ready");
+      }
     })();
 
     const handleResize = () => draw();

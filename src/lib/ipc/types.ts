@@ -11,6 +11,12 @@ export interface OverlayActivatePayload {
   config: AppConfig;
   clickAction: ClickAction;
   drag?: OverlayDragPayload | null;
+  viewport?: {
+    frameId: number;
+    width: number;
+    height: number;
+    scale: number;
+  };
 }
 
 export interface NativeKeyPayload {

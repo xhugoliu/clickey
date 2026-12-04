@@ -1,7 +1,13 @@
 mod config;
+mod pointer;
+
+#[cfg(target_os = "linux")]
+mod gnome_shell;
+#[cfg(target_os = "linux")]
+mod linux_shortcut;
 
 use config::{default_config, AppConfig, ClickAction, ControlHotkeys, Layer, MouseConfig};
-use enigo::{Enigo, Key, KeyboardControllable, MouseButton, MouseControllable};
+use pointer::{Button, Modifier, Pointer};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
@@ -9,8 +15,8 @@ use std::{
     fs, io,
     path::PathBuf,
     sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+        Mutex,
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -24,17 +30,22 @@ use tauri::{
     },
     Wry,
 };
-use tauri::{
-    AppHandle, Emitter, EventTarget, Manager, Position, Size, State, WebviewUrl,
-    WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+#[cfg(not(target_os = "linux"))]
+use tauri::{Position, Size};
 
 #[cfg(target_os = "macos")]
 use tauri::{LogicalPosition, LogicalSize};
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+use linux_shortcut::{Code, Shortcut};
+#[cfg(not(target_os = "linux"))]
+use std::sync::{atomic::AtomicBool, Arc};
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 use tauri::{PhysicalPosition, PhysicalSize};
 use tauri_plugin_autostart::ManagerExt as AutoLaunchExt;
+#[cfg(not(target_os = "linux"))]
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
 #[cfg(target_os = "macos")]
@@ -74,7 +85,7 @@ struct OverlayDragPayload {
     start_point: Point,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct OverlayActivatePayload {
     region: Region,
@@ -82,6 +93,29 @@ struct OverlayActivatePayload {
     click_action: ClickAction,
     #[serde(skip_serializing_if = "Option::is_none")]
     drag: Option<OverlayDragPayload>,
+    #[cfg(target_os = "linux")]
+    viewport: OverlayViewport,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OverlayViewport {
+    frame_id: u64,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale: f64,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Default)]
+struct OverlayPresentation {
+    frame_id: u64,
+    viewport: Option<OverlayViewport>,
+    renderer_ready: bool,
+    pending_activation: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -117,6 +151,7 @@ struct OverlayActionPayload {
     click_action: ClickAction,
 }
 
+#[cfg(not(target_os = "linux"))]
 #[derive(Debug, Clone)]
 struct NudgeRepeat {
     key: String,
@@ -126,6 +161,8 @@ struct NudgeRepeat {
 #[derive(Debug, Clone)]
 struct DragSession {
     start_point: Point,
+    #[cfg(target_os = "linux")]
+    start_monitor_index: usize,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -148,18 +185,24 @@ impl ActivationHotkeyIds {
 struct AppState {
     config: Mutex<AppConfig>,
     activation_ids: Mutex<ActivationHotkeyIds>,
+    #[cfg(not(target_os = "linux"))]
     activation_shortcuts: Mutex<Vec<Shortcut>>,
+    #[cfg(not(target_os = "linux"))]
     activation_pressed: AtomicBool,
+    #[cfg(not(target_os = "linux"))]
     overlay_shortcuts: Mutex<Vec<Shortcut>>,
     overlay_key_map: Mutex<HashMap<u32, String>>,
     overlay_active: Mutex<bool>,
     overlay_generation: AtomicU64,
+    #[cfg(target_os = "linux")]
+    overlay_presentation: Mutex<OverlayPresentation>,
     #[cfg(target_os = "macos")]
     secure_input_hint_id: AtomicU64,
     overlay_lifecycle: Mutex<()>,
     overlay_click_action: Mutex<Option<ClickAction>>,
     drag_session: Mutex<Option<DragSession>>,
     monitor_index: Mutex<usize>,
+    #[cfg(not(target_os = "linux"))]
     nudge_repeat: Mutex<Option<NudgeRepeat>>,
     #[cfg(target_os = "macos")]
     last_accessibility_hint_at: Mutex<Option<SystemTime>>,
@@ -197,13 +240,17 @@ struct TrayTexts {
 }
 
 const OVERRIDE_FILE_NAME: &str = "settings.override.json";
+#[cfg(not(target_os = "linux"))]
 const NUDGE_REPEAT_DELAY_MS: u64 = 250;
+#[cfg(not(target_os = "linux"))]
 const NUDGE_REPEAT_INTERVAL_MS: u64 = 40;
 #[cfg(target_os = "macos")]
 const ACCESSIBILITY_HINT_THROTTLE_SECS: u64 = 2;
 #[cfg(target_os = "macos")]
 const SECURE_INPUT_HINT_DURATION: Duration = Duration::from_secs(4);
 const DOUBLE_CLICK_GAP_MS: u64 = 72;
+#[cfg(target_os = "linux")]
+const WAYLAND_POINTER_SETTLE_MS: u64 = 32;
 const TRAY_ICON_ID: &str = "main";
 const TRAY_MENU_SETTINGS_ID: &str = "tray-settings";
 const TRAY_MENU_TOGGLE_ID: &str = "tray-toggle-runtime";
@@ -596,6 +643,20 @@ fn refresh_tray(app: &AppHandle, state: &AppState) {
     let texts = tray_texts(locale_from_config(&config));
     let paused = is_paused(state);
 
+    #[cfg(target_os = "linux")]
+    if gnome_shell::is_gnome_wayland() {
+        if let Err(err) = gnome_shell::set_panel(
+            app,
+            texts.settings,
+            if paused { texts.start } else { texts.pause },
+            texts.quit,
+            paused,
+        ) {
+            eprintln!("[tray] GNOME panel unavailable: {err}");
+        }
+        return;
+    }
+
     if let Some(tray) = app.tray_by_id(TRAY_ICON_ID) {
         let _ = tray.set_visible(true);
         if let Some(icon) = tray_icon_image(paused) {
@@ -650,6 +711,21 @@ fn set_paused(app: &AppHandle, state: &AppState, paused: bool) -> Result<(), Str
 fn toggle_paused(app: &AppHandle, state: &AppState) -> Result<(), String> {
     let next = !is_paused(state);
     set_paused(app, state, next)
+}
+
+#[cfg(target_os = "linux")]
+fn handle_gnome_panel_action(app: &AppHandle, action: &str) {
+    let state = app.state::<AppState>();
+    match action {
+        "settings" => show_settings_from_tray(app, state.inner()),
+        "toggle" => {
+            if let Err(err) = toggle_paused(app, state.inner()) {
+                eprintln!("[tray] failed to toggle pause state: {err}");
+            }
+        }
+        "quit" => app.exit(0),
+        _ => {}
+    }
 }
 
 fn validate_keys(
@@ -1284,8 +1360,190 @@ fn close_overlay(app: AppHandle, state: State<'_, AppState>) -> Result<(), Strin
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn overlay_renderer_ready(
+    window: tauri::WebviewWindow<Wry>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if window.label() != "overlay" {
+        return Err("Overlay renderer is unavailable".into());
+    }
+    let pending = {
+        let mut presentation = state
+            .overlay_presentation
+            .lock()
+            .map_err(|err| err.to_string())?;
+        presentation.renderer_ready = true;
+        std::mem::take(&mut presentation.pending_activation)
+    };
+    if pending && !is_paused(state.inner()) {
+        trigger_overlay(window.app_handle());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn present_overlay_frame(
+    window: tauri::WebviewWindow<Wry>,
+    state: State<'_, AppState>,
+    frame_id: u64,
+    png: String,
+) -> Result<(), String> {
+    use gio::glib::variant::ToVariant;
+
+    if window.label() != "overlay" {
+        return Err("Overlay renderer is unavailable".into());
+    }
+    if png.len() > 8 * 1024 * 1024 {
+        return Err("Overlay image is too large".into());
+    }
+
+    let presentation = state
+        .overlay_presentation
+        .lock()
+        .map_err(|err| err.to_string())?;
+    let Some(viewport) = presentation
+        .viewport
+        .filter(|viewport| viewport.frame_id == frame_id)
+    else {
+        return Ok(());
+    };
+    if overlay_session_is_active(state.inner()) {
+        let params = (png, viewport.x, viewport.y, viewport.width, viewport.height).to_variant();
+        gnome_shell::call(window.app_handle(), "PresentOverlay", Some(&params))?;
+    }
+    Ok(())
+}
+
+fn is_activation_shortcut(state: &AppState, shortcut_id: u32) -> bool {
+    state
+        .activation_ids
+        .lock()
+        .is_ok_and(|ids| ids.is_trigger_id(shortcut_id))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn handle_shortcut_event(app: &AppHandle, shortcut_id: u32, shortcut_state: ShortcutState) {
+    let state = app.state::<AppState>();
+    let is_activation_trigger = is_activation_shortcut(state.inner(), shortcut_id);
+
+    if shortcut_state == ShortcutState::Released {
+        if is_activation_trigger {
+            state.activation_pressed.store(false, Ordering::SeqCst);
+            return;
+        }
+
+        let overlay_active = state
+            .overlay_active
+            .lock()
+            .map(|guard| *guard)
+            .unwrap_or(false);
+        if !overlay_active {
+            return;
+        }
+
+        let overlay_key = state
+            .overlay_key_map
+            .lock()
+            .ok()
+            .and_then(|map| map.get(&shortcut_id).cloned());
+
+        if let Some(key) = overlay_key {
+            let controls = current_control_hotkeys(state.inner());
+            if is_nudge_key(&key, &controls) {
+                stop_nudge_repeat(state.inner());
+            }
+        }
+        return;
+    }
+
+    if shortcut_state == ShortcutState::Pressed {
+        handle_shortcut_pressed(app, shortcut_id);
+    }
+}
+
+fn handle_shortcut_pressed(app: &AppHandle, shortcut_id: u32) {
+    let state = app.state::<AppState>();
+    println!("[shortcut] pressed id={}", shortcut_id);
+
+    if is_activation_shortcut(state.inner(), shortcut_id) {
+        #[cfg(not(target_os = "linux"))]
+        if state.activation_pressed.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        println!("[shortcut] activation trigger");
+        let overlay_active = state
+            .overlay_active
+            .lock()
+            .map(|guard| *guard)
+            .unwrap_or(false);
+        if overlay_active {
+            println!("[shortcut] activation cancels active overlay");
+            request_hide_overlay(app, state.inner());
+        } else {
+            trigger_overlay(app);
+        }
+        return;
+    }
+
+    let overlay_active = state
+        .overlay_active
+        .lock()
+        .map(|guard| *guard)
+        .unwrap_or(false);
+    if !overlay_active {
+        println!("[shortcut] overlay inactive; ignoring");
+        return;
+    }
+
+    let overlay_key = state
+        .overlay_key_map
+        .lock()
+        .ok()
+        .and_then(|map| map.get(&shortcut_id).cloned());
+
+    if let Some(key) = overlay_key {
+        println!("[shortcut] overlay key={}", key);
+        let controls = current_control_hotkeys(state.inner());
+        if is_switch_action_key(&key, &controls.switch_action) {
+            cycle_overlay_click_action(app, state.inner());
+            return;
+        }
+        if is_next_monitor_key(&key, &controls.next_monitor) {
+            switch_monitor(app);
+            return;
+        }
+        #[cfg(not(target_os = "linux"))]
+        if is_nudge_key(&key, &controls) && is_nudge_repeat_active(state.inner(), &key) {
+            return;
+        }
+        let _ = app.emit_to(
+            EventTarget::webview_window("overlay"),
+            "native:key",
+            NativeKeyPayload { key: key.clone() },
+        );
+        #[cfg(not(target_os = "linux"))]
+        if is_nudge_key(&key, &controls) {
+            start_nudge_repeat(app.clone(), state.inner(), key);
+        }
+    } else {
+        println!("[shortcut] no overlay key mapping for id={}", shortcut_id);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    {
+        if !gnome_shell::is_gnome_wayland() {
+            eprintln!("Clickey requires a GNOME Wayland session on Linux.");
+            std::process::exit(1);
+        }
+        std::env::set_var("GDK_BACKEND", "wayland");
+    }
+
     let default_cfg = default_config();
     let _ = parse_shortcut_or_panic("trigger", &default_cfg.hotkeys.activation.trigger);
     let _ = parse_shortcut_or_panic("switchAction", &default_cfg.hotkeys.controls.switch_action);
@@ -1296,115 +1554,6 @@ pub fn run() {
     let _ = parse_shortcut_or_panic("nudgeDown", &default_cfg.hotkeys.controls.nudge_down);
     let activation_ids = ActivationHotkeyIds::from_config(&default_cfg);
 
-    let global_shortcut_plugin = tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, shortcut, event| {
-            let state = app.state::<AppState>();
-            let is_activation_trigger = {
-                let ids = state
-                    .activation_ids
-                    .lock()
-                    .map(|guard| guard.clone())
-                    .unwrap_or_default();
-                ids.is_trigger_id(shortcut.id())
-            };
-
-            if event.state == ShortcutState::Released {
-                if is_activation_trigger {
-                    state.activation_pressed.store(false, Ordering::SeqCst);
-                    return;
-                }
-
-                let overlay_active = state
-                    .overlay_active
-                    .lock()
-                    .map(|guard| *guard)
-                    .unwrap_or(false);
-                if !overlay_active {
-                    return;
-                }
-
-                let overlay_key = state
-                    .overlay_key_map
-                    .lock()
-                    .ok()
-                    .and_then(|map| map.get(&shortcut.id()).cloned());
-
-                if let Some(key) = overlay_key {
-                    let controls = current_control_hotkeys(state.inner());
-                    if is_nudge_key(&key, &controls) {
-                        stop_nudge_repeat(state.inner());
-                    }
-                }
-                return;
-            }
-
-            if event.state != ShortcutState::Pressed {
-                return;
-            }
-            println!("[shortcut] pressed id={}", shortcut.id());
-
-            if is_activation_trigger {
-                if state.activation_pressed.swap(true, Ordering::SeqCst) {
-                    return;
-                }
-                println!("[shortcut] activation trigger");
-                let overlay_active = state
-                    .overlay_active
-                    .lock()
-                    .map(|guard| *guard)
-                    .unwrap_or(false);
-                if overlay_active {
-                    println!("[shortcut] activation cancels active overlay");
-                    request_hide_overlay(app, state.inner());
-                } else {
-                    trigger_overlay(app);
-                }
-                return;
-            }
-
-            let overlay_active = state
-                .overlay_active
-                .lock()
-                .map(|guard| *guard)
-                .unwrap_or(false);
-            if !overlay_active {
-                println!("[shortcut] overlay inactive; ignoring");
-                return;
-            }
-
-            let overlay_key = state
-                .overlay_key_map
-                .lock()
-                .ok()
-                .and_then(|map| map.get(&shortcut.id()).cloned());
-
-            if let Some(key) = overlay_key {
-                println!("[shortcut] overlay key={}", key);
-                let controls = current_control_hotkeys(state.inner());
-                if is_switch_action_key(&key, &controls.switch_action) {
-                    cycle_overlay_click_action(app, state.inner());
-                    return;
-                }
-                if is_next_monitor_key(&key, &controls.next_monitor) {
-                    switch_monitor(app);
-                    return;
-                }
-                if is_nudge_key(&key, &controls) && is_nudge_repeat_active(state.inner(), &key) {
-                    return;
-                }
-                let _ = app.emit_to(
-                    EventTarget::webview_window("overlay"),
-                    "native:key",
-                    NativeKeyPayload { key: key.clone() },
-                );
-                if is_nudge_key(&key, &controls) {
-                    start_nudge_repeat(app.clone(), state.inner(), key);
-                }
-            } else {
-                println!("[shortcut] no overlay key mapping for id={}", shortcut.id());
-            }
-        })
-        .build();
     #[cfg(target_os = "macos")]
     let autostart_plugin = tauri_plugin_autostart::Builder::new()
         .arg(AUTOSTART_ARG)
@@ -1415,7 +1564,26 @@ pub fn run() {
         .arg(AUTOSTART_ARG)
         .build();
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if !args.iter().any(|arg| arg == AUTOSTART_ARG) {
+                show_settings(app);
+            }
+        }));
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let global_shortcut_plugin = tauri_plugin_global_shortcut::Builder::new()
+            .with_handler(|app, shortcut, event| {
+                handle_shortcut_event(app, shortcut.id(), event.state);
+            })
+            .build();
+        builder = builder.plugin(global_shortcut_plugin);
+    }
+
+    builder
         .on_window_event(|window, event| {
             if window.label() != "settings" {
                 return;
@@ -1429,18 +1597,24 @@ pub fn run() {
         .manage(AppState {
             config: Mutex::new(default_cfg),
             activation_ids: Mutex::new(activation_ids),
+            #[cfg(not(target_os = "linux"))]
             activation_shortcuts: Mutex::new(Vec::new()),
+            #[cfg(not(target_os = "linux"))]
             activation_pressed: AtomicBool::new(false),
+            #[cfg(not(target_os = "linux"))]
             overlay_shortcuts: Mutex::new(Vec::new()),
             overlay_key_map: Mutex::new(HashMap::new()),
             overlay_active: Mutex::new(false),
             overlay_generation: AtomicU64::new(0),
+            #[cfg(target_os = "linux")]
+            overlay_presentation: Mutex::new(OverlayPresentation::default()),
             #[cfg(target_os = "macos")]
             secure_input_hint_id: AtomicU64::new(0),
             overlay_lifecycle: Mutex::new(()),
             overlay_click_action: Mutex::new(None),
             drag_session: Mutex::new(None),
             monitor_index: Mutex::new(0),
+            #[cfg(not(target_os = "linux"))]
             nudge_repeat: Mutex::new(None),
             #[cfg(target_os = "macos")]
             last_accessibility_hint_at: Mutex::new(None),
@@ -1449,7 +1623,6 @@ pub fn run() {
         })
         .plugin(tauri_plugin_opener::init())
         .plugin(autostart_plugin)
-        .plugin(global_shortcut_plugin)
         .invoke_handler(tauri::generate_handler![
             apply_config,
             get_config,
@@ -1460,10 +1633,20 @@ pub fn run() {
             import_override_json,
             native_click,
             drag_session_back,
-            close_overlay
+            close_overlay,
+            #[cfg(target_os = "linux")]
+            overlay_renderer_ready,
+            #[cfg(target_os = "linux")]
+            present_overlay_frame
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let handle = app.handle().clone();
+            #[cfg(target_os = "linux")]
+            if gnome_shell::is_gnome_wayland() {
+                if let Err(err) = gnome_shell::initialize(&handle) {
+                    eprintln!("[gnome-shell] {err}");
+                }
+            }
             let launched_from_autostart = is_autostart_launch();
             create_overlay_window(&handle)?;
             let state = app.state::<AppState>();
@@ -1479,11 +1662,14 @@ pub fn run() {
                 register_activation_hotkeys(&handle, app.state::<AppState>().inner(), &config)
             {
                 println!("[hotkeys] activation register failed: {}", err);
-                let fallback = default_config();
-                let _ = set_state_config(state.inner(), fallback.clone());
-                register_activation_hotkeys(&handle, app.state::<AppState>().inner(), &fallback)?;
-                config = fallback;
-                should_persist = true;
+                #[cfg(not(target_os = "linux"))]
+                {
+                    let fallback = default_config();
+                    let _ = set_state_config(state.inner(), fallback.clone());
+                    register_activation_hotkeys(&handle, state.inner(), &fallback)?;
+                    config = fallback;
+                    should_persist = true;
+                }
             }
             if let Err(err) = sync_launch_on_login(&handle, &config) {
                 println!("[startup] launch-on-login sync failed: {}", err);
@@ -1510,6 +1696,11 @@ pub fn run() {
 }
 
 fn register_tray(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
+    #[cfg(target_os = "linux")]
+    if gnome_shell::is_gnome_wayland() {
+        return Ok(());
+    }
+
     let config = get_state_config(state).unwrap_or_else(|_| default_config());
     let locale = locale_from_config(&config);
     let texts = tray_texts(locale);
@@ -1707,16 +1898,20 @@ fn create_overlay_window(app: &AppHandle) -> tauri::Result<()> {
         .resizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .visible(false)
-        .build()?;
+        .focusable(false)
+        .focused(false)
+        .visible(false);
 
-    overlay.set_ignore_cursor_events(true)?;
-    overlay.set_focusable(false)?;
+    // GNOME Shell presents frames from a permanently hidden WebView.
+    #[cfg(target_os = "linux")]
+    overlay.build()?;
+    #[cfg(not(target_os = "linux"))]
+    overlay.build()?.set_ignore_cursor_events(true)?;
 
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn monitor_contains_point(monitor: &tauri::Monitor, x: i32, y: i32) -> bool {
     let pos = monitor.position();
     let size = monitor.size();
@@ -1738,7 +1933,7 @@ fn monitor_logical_frame(monitor: &tauri::Monitor) -> (f64, f64, f64, f64) {
     )
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn monitor_matching_region<'a>(
     monitors: &'a [tauri::Monitor],
     region: &Region,
@@ -1833,7 +2028,7 @@ fn apply_overlay_window_bounds(
     let _ = window.set_size(Size::Logical(target_size));
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn apply_overlay_window_bounds(
     window: &tauri::WebviewWindow<Wry>,
     _app: &AppHandle,
@@ -1864,6 +2059,7 @@ fn correct_overlay_window_bounds_after_show(app: &AppHandle, region: Region) {
     });
 }
 
+#[cfg(not(target_os = "linux"))]
 fn show_overlay_window(app: &AppHandle, region: &Region) {
     if let Some(window) = app.get_webview_window("overlay") {
         apply_overlay_window_bounds(&window, app, region);
@@ -1977,7 +2173,10 @@ fn cursor_monitor_index(app: &AppHandle, monitors: &[tauri::Monitor]) -> Option<
         .map(|(index, _)| index)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+use pointer::cursor_monitor_index;
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn cursor_monitor_index(app: &AppHandle, monitors: &[tauri::Monitor]) -> Option<usize> {
     let cursor = app.cursor_position().ok()?;
     let x = cursor.x.round() as i32;
@@ -2012,12 +2211,12 @@ fn current_monitor_region(app: &AppHandle, state: &AppState) -> Region {
         return compute_virtual_region(app);
     }
 
-    let index = state
-        .monitor_index
-        .lock()
-        .map(|guard| (*guard).min(monitors.len().saturating_sub(1)))
-        .unwrap_or(0);
+    let index = selected_monitor_index(state).min(monitors.len() - 1);
     monitor_region(&monitors[index])
+}
+
+fn selected_monitor_index(state: &AppState) -> usize {
+    state.monitor_index.lock().map(|guard| *guard).unwrap_or(0)
 }
 
 fn current_drag_payload(state: &AppState) -> Option<OverlayDragPayload> {
@@ -2044,9 +2243,32 @@ fn emit_overlay_activate(
     config: AppConfig,
     action: ClickAction,
 ) {
+    #[cfg(not(target_os = "linux"))]
     show_overlay_window(app, &region);
 
     let payload = OverlayActivatePayload {
+        #[cfg(target_os = "linux")]
+        viewport: {
+            let monitors = available_monitors(app);
+            let scale = monitor_matching_region(&monitors, &region)
+                .map(|monitor| monitor.scale_factor().max(1.0))
+                .unwrap_or(1.0);
+            let mut presentation = state
+                .overlay_presentation
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            presentation.frame_id += 1;
+            let viewport = OverlayViewport {
+                frame_id: presentation.frame_id,
+                x: region.x / scale,
+                y: region.y / scale,
+                width: region.width / scale,
+                height: region.height / scale,
+                scale,
+            };
+            presentation.viewport = Some(viewport);
+            viewport
+        },
         region,
         config,
         click_action: action.clone(),
@@ -2119,6 +2341,19 @@ fn show_secure_input_hint(app: &AppHandle, state: &AppState, region: &Region, lo
 
 fn trigger_overlay(app: &AppHandle) {
     let state = app.state::<AppState>();
+
+    #[cfg(target_os = "linux")]
+    {
+        let mut presentation = state
+            .overlay_presentation
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !presentation.renderer_ready {
+            // Preserve the activation toggle while the hidden WebView finishes loading.
+            presentation.pending_activation = !presentation.pending_activation;
+            return;
+        }
+    }
     let config = state
         .config
         .lock()
@@ -2254,9 +2489,22 @@ fn request_hide_overlay(app: &AppHandle, state: &AppState) {
 }
 
 fn clear_overlay_runtime(app: &AppHandle, state: &AppState) {
+    #[cfg(target_os = "linux")]
+    {
+        let mut presentation = state
+            .overlay_presentation
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        presentation.pending_activation = false;
+        if presentation.viewport.take().is_some() {
+            let _ = gnome_shell::call(app, "HideOverlay", None);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
     if let Some(window) = app.get_webview_window("overlay") {
         let _ = window.hide();
     }
+    #[cfg(not(target_os = "linux"))]
     stop_nudge_repeat(state);
     if let Ok(mut action) = state.overlay_click_action.lock() {
         *action = None;
@@ -2312,7 +2560,7 @@ fn handle_drag_click(
             "[drag] complete start=({}, {}) end=({}, {})",
             session.start_point.x, session.start_point.y, end_point.x, end_point.y
         );
-        perform_drag(app, &session.start_point, &end_point)?;
+        perform_drag(app, &session, &end_point)?;
         hide_overlay(app, state);
         return Ok(NativeClickResult {
             continue_overlay: false,
@@ -2330,6 +2578,8 @@ fn handle_drag_click(
             .map_err(|_| error_code(ERR_BACKEND_STATE_UNAVAILABLE))?;
         *guard = Some(DragSession {
             start_point: start_point.clone(),
+            #[cfg(target_os = "linux")]
+            start_monitor_index: selected_monitor_index(state),
         });
     }
     let region = current_monitor_region(app, state);
@@ -2349,7 +2599,7 @@ fn perform_click(app: &AppHandle, payload: &NativeClickPayload) -> Result<(), St
     let mouse_cfg = config.mouse;
     let press_duration_ms = effective_press_duration_ms(&mouse_cfg);
 
-    let mut enigo = Enigo::new();
+    let mut pointer = Pointer::new(app);
     let (requested_mouse_x, requested_mouse_y) =
         macos_mouse_space_point(&app, payload.x, payload.y);
     let base_x = requested_mouse_x.round() as i32;
@@ -2363,49 +2613,38 @@ fn perform_click(app: &AppHandle, payload: &NativeClickPayload) -> Result<(), St
         target_x - base_x,
         target_y - base_y
     );
-    move_mouse_to_target(&mut enigo, target_x, target_y, &mouse_cfg);
+    move_mouse_to_target(&mut pointer, target_x, target_y, &mouse_cfg)?;
 
     match payload.button {
-        ClickAction::Left => {
-            click_mouse_button(&mut enigo, MouseButton::Left, press_duration_ms);
-            Ok(())
-        }
-        ClickAction::Right => {
-            click_mouse_button(&mut enigo, MouseButton::Right, press_duration_ms);
-            Ok(())
-        }
-        ClickAction::Middle => {
-            click_mouse_button(&mut enigo, MouseButton::Middle, press_duration_ms);
-            Ok(())
-        }
+        ClickAction::Left => click_mouse_button(&mut pointer, Button::Left, press_duration_ms),
+        ClickAction::Right => click_mouse_button(&mut pointer, Button::Right, press_duration_ms),
+        ClickAction::Middle => click_mouse_button(&mut pointer, Button::Middle, press_duration_ms),
         ClickAction::DoubleLeft => {
-            click_mouse_button(&mut enigo, MouseButton::Left, press_duration_ms);
+            click_mouse_button(&mut pointer, Button::Left, press_duration_ms)?;
             std::thread::sleep(Duration::from_millis(DOUBLE_CLICK_GAP_MS));
-            click_mouse_button(&mut enigo, MouseButton::Left, press_duration_ms);
-            Ok(())
+            click_mouse_button(&mut pointer, Button::Left, press_duration_ms)
         }
         ClickAction::CtrlLeft => {
-            click_left_with_modifier(&mut enigo, Key::Control, press_duration_ms);
-            Ok(())
+            click_left_with_modifier(&mut pointer, Modifier::Control, press_duration_ms)
         }
         ClickAction::CmdLeft => {
-            click_left_with_modifier(&mut enigo, Key::Meta, press_duration_ms);
-            Ok(())
+            click_left_with_modifier(&mut pointer, Modifier::Meta, press_duration_ms)
         }
         ClickAction::ShiftLeft => {
-            click_left_with_modifier(&mut enigo, Key::Shift, press_duration_ms);
-            Ok(())
+            click_left_with_modifier(&mut pointer, Modifier::Shift, press_duration_ms)
         }
         ClickAction::MoveOnly => Ok(()),
         ClickAction::Drag => Err(error_code(ERR_CLICK_ACTION_UNSUPPORTED)),
     }
 }
 
-fn perform_drag(app: &AppHandle, start_point: &Point, end_point: &Point) -> Result<(), String> {
-    let config = get_state_config(app.state::<AppState>().inner())?;
+fn perform_drag(app: &AppHandle, session: &DragSession, end_point: &Point) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let config = get_state_config(state.inner())?;
     let mouse_cfg = config.mouse;
     let press_duration_ms = effective_press_duration_ms(&mouse_cfg);
-    let mut enigo = Enigo::new();
+    let mut pointer = Pointer::new(app);
+    let start_point = &session.start_point;
     let (start_mouse_x, start_mouse_y) = macos_mouse_space_point(app, start_point.x, start_point.y);
     let (end_mouse_x, end_mouse_y) = macos_mouse_space_point(app, end_point.x, end_point.y);
     let start_x = start_mouse_x.round() as i32;
@@ -2418,17 +2657,21 @@ fn perform_drag(app: &AppHandle, start_point: &Point, end_point: &Point) -> Resu
         start_x, start_y, end_x, end_y
     );
 
-    move_mouse_to_target(&mut enigo, start_x, start_y, &mouse_cfg);
-    enigo.mouse_down(MouseButton::Left);
+    #[cfg(target_os = "linux")]
+    pointer.select_monitor(session.start_monitor_index);
+    move_mouse_to_target(&mut pointer, start_x, start_y, &mouse_cfg)?;
+    pointer.button(Button::Left, true)?;
     if press_duration_ms > 0 {
         std::thread::sleep(Duration::from_millis(press_duration_ms as u64));
     }
-    move_mouse_to_target(&mut enigo, end_x, end_y, &mouse_cfg);
-    if press_duration_ms > 0 {
+    #[cfg(target_os = "linux")]
+    pointer.select_monitor(selected_monitor_index(state.inner()));
+    let moved = move_mouse_to_target(&mut pointer, end_x, end_y, &mouse_cfg);
+    if moved.is_ok() && press_duration_ms > 0 {
         std::thread::sleep(Duration::from_millis(press_duration_ms as u64));
     }
-    enigo.mouse_up(MouseButton::Left);
-    Ok(())
+    let released = pointer.button(Button::Left, false);
+    moved.and(released)
 }
 
 fn smooth_move_tuning_enabled(cfg: &MouseConfig) -> bool {
@@ -2481,18 +2724,32 @@ fn resolve_landing_point(
     )
 }
 
-fn move_mouse_to_target(enigo: &mut Enigo, target_x: i32, target_y: i32, cfg: &MouseConfig) {
+fn move_mouse_to_target(
+    pointer: &mut Pointer,
+    target_x: i32,
+    target_y: i32,
+    cfg: &MouseConfig,
+) -> Result<(), String> {
     if !cfg.smooth_move {
-        enigo.mouse_move_to(target_x, target_y);
-        return;
+        #[cfg(target_os = "linux")]
+        {
+            // A Mutter edge barrier can clip the first jump from a screen corner.
+            pointer.move_to(target_x, target_y)?;
+            std::thread::sleep(Duration::from_millis(WAYLAND_POINTER_SETTLE_MS));
+        }
+        pointer.move_to(target_x, target_y)?;
+        #[cfg(target_os = "linux")]
+        // Let Mutter update pointer focus before the synthetic button event.
+        std::thread::sleep(Duration::from_millis(WAYLAND_POINTER_SETTLE_MS));
+        return Ok(());
     }
 
-    let (start_x, start_y) = enigo.mouse_location();
+    let (start_x, start_y) = pointer.location()?;
     let dx = target_x - start_x;
     let dy = target_y - start_y;
 
     if dx == 0 && dy == 0 {
-        return;
+        return Ok(());
     }
 
     let distance = ((dx as f64).powi(2) + (dy as f64).powi(2)).sqrt();
@@ -2571,7 +2828,7 @@ fn move_mouse_to_target(enigo: &mut Enigo, target_x: i32, target_y: i32, cfg: &M
             y += rng.range_f64(-jitter, jitter);
         }
 
-        enigo.mouse_move_to(x.round() as i32, y.round() as i32);
+        pointer.move_to(x.round() as i32, y.round() as i32)?;
 
         if step < steps {
             let sleep_center = 1.0 - (cfg.step_distance_boost.clamp(0.0, 0.95) * distance_boost);
@@ -2586,7 +2843,7 @@ fn move_mouse_to_target(enigo: &mut Enigo, target_x: i32, target_y: i32, cfg: &M
         }
     }
 
-    enigo.mouse_move_to(target_x, target_y);
+    pointer.move_to(target_x, target_y)
 }
 
 fn ease_in_out_cubic(t: f64) -> f64 {
@@ -2679,21 +2936,29 @@ impl FastRng {
     }
 }
 
-fn click_mouse_button(enigo: &mut Enigo, button: MouseButton, press_duration_ms: u32) {
+fn click_mouse_button(
+    pointer: &mut Pointer,
+    button: Button,
+    press_duration_ms: u32,
+) -> Result<(), String> {
     if press_duration_ms == 0 {
-        enigo.mouse_click(button);
-        return;
+        return pointer.click(button);
     }
 
-    enigo.mouse_down(button);
+    pointer.button(button, true)?;
     std::thread::sleep(Duration::from_millis(press_duration_ms as u64));
-    enigo.mouse_up(button);
+    pointer.button(button, false)
 }
 
-fn click_left_with_modifier(enigo: &mut Enigo, modifier: Key, press_duration_ms: u32) {
-    enigo.key_down(modifier);
-    click_mouse_button(enigo, MouseButton::Left, press_duration_ms);
-    enigo.key_up(modifier);
+fn click_left_with_modifier(
+    pointer: &mut Pointer,
+    modifier: Modifier,
+    press_duration_ms: u32,
+) -> Result<(), String> {
+    pointer.modifier(modifier, true)?;
+    let clicked = click_mouse_button(pointer, Button::Left, press_duration_ms);
+    let released = pointer.modifier(modifier, false);
+    clicked.and(released)
 }
 
 // stub key sequence removed; we only advance on real input
@@ -2765,56 +3030,77 @@ fn collect_overlay_keys(config: &AppConfig) -> Vec<String> {
     keys
 }
 
+#[derive(Clone, Copy)]
+enum ShortcutGroup {
+    Activation,
+    Overlay,
+}
+
+#[cfg(target_os = "linux")]
+fn replace_hotkeys(
+    app: &AppHandle,
+    _state: &AppState,
+    group: ShortcutGroup,
+    shortcuts: Vec<Shortcut>,
+) -> Result<(), String> {
+    gnome_shell::set_shortcuts(app, group, &shortcuts).map_err(|err| {
+        eprintln!("[gnome-shell] {err}");
+        error_code(ERR_HOTKEY_REGISTER_FAILED)
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+fn replace_hotkeys(
+    app: &AppHandle,
+    state: &AppState,
+    group: ShortcutGroup,
+    shortcuts: Vec<Shortcut>,
+) -> Result<(), String> {
+    let registered = match group {
+        ShortcutGroup::Activation => &state.activation_shortcuts,
+        ShortcutGroup::Overlay => &state.overlay_shortcuts,
+    };
+
+    let shortcut_manager = app.global_shortcut();
+    if let Ok(previous) = registered.lock().map(|guard| guard.clone()) {
+        if !previous.is_empty() {
+            let _ = shortcut_manager.unregister_multiple(previous);
+        }
+    }
+
+    if !shortcuts.is_empty() {
+        shortcut_manager
+            .register_multiple(shortcuts.clone())
+            .map_err(|_| error_code(ERR_HOTKEY_REGISTER_FAILED))?;
+    }
+
+    if let Ok(mut guard) = registered.lock() {
+        *guard = shortcuts;
+    }
+    Ok(())
+}
+
 fn register_activation_hotkeys(
     app: &AppHandle,
     state: &AppState,
     config: &AppConfig,
 ) -> Result<(), String> {
+    #[cfg(not(target_os = "linux"))]
     state.activation_pressed.store(false, Ordering::SeqCst);
-    let shortcut_manager = app.global_shortcut();
-    if let Ok(previous) = state.activation_shortcuts.lock().map(|guard| guard.clone()) {
-        if !previous.is_empty() {
-            let _ = shortcut_manager.unregister_multiple(previous);
-        }
-    }
+    let trigger = config.hotkeys.activation.trigger.trim();
+    let shortcuts = if trigger.is_empty() {
+        Vec::new()
+    } else {
+        vec![parse_shortcut(trigger).ok_or_else(|| error_code(ERR_HOTKEY_INVALID_TRIGGER))?]
+    };
 
-    if config.hotkeys.activation.trigger.trim().is_empty() {
-        if let Ok(mut guard) = state.activation_shortcuts.lock() {
-            guard.clear();
-        }
-        println!("[hotkeys] activation disabled");
-        return Ok(());
-    }
-
-    let shortcut = parse_shortcut(&config.hotkeys.activation.trigger)
-        .ok_or_else(|| error_code(ERR_HOTKEY_INVALID_TRIGGER))?;
-    let shortcuts = vec![shortcut];
-
-    shortcut_manager
-        .register_multiple(shortcuts.clone())
-        .map_err(|_| error_code(ERR_HOTKEY_REGISTER_FAILED))?;
-
-    if let Ok(mut guard) = state.activation_shortcuts.lock() {
-        *guard = shortcuts;
-    }
-    println!("[hotkeys] activation registered");
-
-    Ok(())
+    replace_hotkeys(app, state, ShortcutGroup::Activation, shortcuts)
 }
 
 fn unregister_activation_hotkeys(app: &AppHandle, state: &AppState) -> Result<(), String> {
+    #[cfg(not(target_os = "linux"))]
     state.activation_pressed.store(false, Ordering::SeqCst);
-    let shortcut_manager = app.global_shortcut();
-    if let Ok(previous) = state.activation_shortcuts.lock().map(|guard| guard.clone()) {
-        if !previous.is_empty() {
-            let _ = shortcut_manager.unregister_multiple(previous);
-        }
-    }
-    if let Ok(mut guard) = state.activation_shortcuts.lock() {
-        guard.clear();
-    }
-    println!("[hotkeys] activation unregistered");
-    Ok(())
+    replace_hotkeys(app, state, ShortcutGroup::Activation, Vec::new())
 }
 
 fn register_overlay_hotkeys(
@@ -2822,72 +3108,32 @@ fn register_overlay_hotkeys(
     state: &AppState,
     config: &AppConfig,
 ) -> Result<(), String> {
-    let keys = collect_overlay_keys(config);
-    let shortcut_manager = app.global_shortcut();
-
-    if let Ok(previous) = state.overlay_shortcuts.lock().map(|guard| guard.clone()) {
-        if !previous.is_empty() {
-            let _ = shortcut_manager.unregister_multiple(previous);
-        }
-    }
-
-    if keys.is_empty() {
-        if let Ok(mut map) = state.overlay_key_map.lock() {
-            map.clear();
-        }
-        if let Ok(mut guard) = state.overlay_shortcuts.lock() {
-            guard.clear();
-        }
-        println!("[hotkeys] overlay keys empty");
-        return Ok(());
-    }
-
     let mut key_map = HashMap::new();
     let mut shortcuts = Vec::new();
-    for key in keys {
+    for key in collect_overlay_keys(config) {
         if let Some(shortcut) = resolve_shortcut(&key) {
-            key_map.insert(shortcut.id(), key.clone());
-            shortcuts.push(shortcut);
+            if let std::collections::hash_map::Entry::Vacant(entry) = key_map.entry(shortcut.id()) {
+                entry.insert(key);
+                shortcuts.push(shortcut);
+            }
         } else {
             println!("[hotkeys] invalid overlay key: {}", key);
         }
     }
 
-    if shortcuts.is_empty() {
-        println!("[hotkeys] overlay keys had no valid shortcuts");
-        return Ok(());
-    }
-
-    shortcut_manager
-        .register_multiple(shortcuts.clone())
-        .map_err(|_| error_code(ERR_HOTKEY_REGISTER_FAILED))?;
-
-    if let Ok(mut guard) = state.overlay_shortcuts.lock() {
-        *guard = shortcuts;
-    }
+    replace_hotkeys(app, state, ShortcutGroup::Overlay, shortcuts)?;
     if let Ok(mut guard) = state.overlay_key_map.lock() {
         *guard = key_map;
     }
-    println!("[hotkeys] overlay registered");
-
     Ok(())
 }
 
 fn unregister_overlay_hotkeys(app: &AppHandle, state: &AppState) -> Result<(), String> {
-    let shortcut_manager = app.global_shortcut();
-    if let Ok(previous) = state.overlay_shortcuts.lock().map(|guard| guard.clone()) {
-        if !previous.is_empty() {
-            let _ = shortcut_manager.unregister_multiple(previous);
-        }
-    }
-    if let Ok(mut guard) = state.overlay_shortcuts.lock() {
-        guard.clear();
-    }
+    let result = replace_hotkeys(app, state, ShortcutGroup::Overlay, Vec::new());
     if let Ok(mut guard) = state.overlay_key_map.lock() {
         guard.clear();
     }
-    println!("[hotkeys] overlay unregistered");
-    Ok(())
+    result
 }
 
 fn is_next_monitor_key(value: &str, configured_key: &str) -> bool {
@@ -2906,6 +3152,7 @@ fn current_control_hotkeys(state: &AppState) -> ControlHotkeys {
         .unwrap_or_else(|_| default_config().hotkeys.controls)
 }
 
+#[cfg(not(target_os = "linux"))]
 fn hotkey_matches(value: &str, configured_key: &str) -> bool {
     !configured_key.trim().is_empty() && value.eq_ignore_ascii_case(configured_key)
 }
@@ -2948,6 +3195,7 @@ fn cycle_overlay_click_action(app: &AppHandle, state: &AppState) {
     );
 }
 
+#[cfg(not(target_os = "linux"))]
 fn is_nudge_key(value: &str, controls: &ControlHotkeys) -> bool {
     hotkey_matches(value, &controls.nudge_left)
         || hotkey_matches(value, &controls.nudge_right)
@@ -2955,6 +3203,7 @@ fn is_nudge_key(value: &str, controls: &ControlHotkeys) -> bool {
         || hotkey_matches(value, &controls.nudge_down)
 }
 
+#[cfg(not(target_os = "linux"))]
 fn is_nudge_repeat_active(state: &AppState, key: &str) -> bool {
     if let Ok(guard) = state.nudge_repeat.lock() {
         if let Some(active) = guard.as_ref() {
@@ -2964,6 +3213,7 @@ fn is_nudge_repeat_active(state: &AppState, key: &str) -> bool {
     false
 }
 
+#[cfg(not(target_os = "linux"))]
 fn stop_nudge_repeat(state: &AppState) {
     if let Ok(mut guard) = state.nudge_repeat.lock() {
         if let Some(active) = guard.take() {
@@ -2972,6 +3222,7 @@ fn stop_nudge_repeat(state: &AppState) {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn start_nudge_repeat(app: AppHandle, state: &AppState, key: String) {
     let stop = Arc::new(AtomicBool::new(false));
     {

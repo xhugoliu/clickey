@@ -1,0 +1,7 @@
+{
+  "uuid": "clickey@xhugoliu",
+  "name": "Clickey",
+  "description": "Connects Clickey to GNOME Shell on Wayland.",
+  "shell-version": ["51"],
+  "url": "https://github.com/xhugoliu/clickey"
+}

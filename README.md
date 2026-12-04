@@ -56,6 +56,21 @@ Mouse 页负责动作顺序与启用状态，以及平滑移动、随机落点�
 - 构建桌面应用：`npm run tauri:build`
 - 仅构建前端：`npm run build`
 
+### Fedora 45 · GNOME 51 Wayland
+
+安装构建依赖后，从仓库根目录构建并安装到当前用户：
+
+```bash
+sudo dnf install gcc glibc-devel webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel librsvg2-devel
+npm ci
+npm run tauri:build -- --no-bundle
+bash scripts/install-gnome.sh
+```
+
+首次安装后，注销并重新登录一次，让 GNOME Shell 加载 Clickey 扩展。应用列表里打开 **Clickey**，默认用 `Ctrl+;` 唤出网格。顶栏 Clickey 图标打开设置、暂停或退出菜单。设置窗口在扩展加载前也可以打开。
+
+Linux 桌面版面向 GNOME 51 Wayland，由 Shell 扩展显示遮罩并执行鼠标动作。扩展使用当前用户安装的 Clickey，调试全局热键和鼠标动作时请使用上述安装入口。
+
 ### GitHub 自动发布
 
 在 `package.json`、`package-lock.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 和 `src-tauri/tauri.conf.json` 中同步提升版本号，例如从 `1.0.4` 升到 `1.0.5`，再推送或合并到 `main`。

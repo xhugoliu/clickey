@@ -74,6 +74,7 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
   - 托盘右键菜单：`设置 / 暂停(或启动) / 退出`。
   - 托盘菜单文案跟随 i18n（`zh-CN` / `en-US`）实时更新。
   - 托盘图标独立于应用图标：应用图标保留底板；托盘使用透明几何图标，运行中显示中心圆点，暂停时隐藏圆点。
+  - GNOME 51 Wayland 使用 Clickey Shell 扩展的顶栏图标，点击打开同一组菜单，文案及运行状态由应用同步。
 - 职责：配置编辑、override JSON 导入导出、热键冲突提示等。
 - 边界：设置页不持有业务状态机；只读写配置并触发“应用配置”。
 
@@ -104,6 +105,8 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 
 > 是否最终采用这些 crate 允许调整，但调整必须在本文件相应章节写明原因与替代方案。
 
+- Linux 桌面版面向 Fedora 45 / GNOME 51 Wayland。当前用户的 Clickey Shell 扩展通过会话 D-Bus 提供全局热键、指针与显示器信息、鼠标输入及顶栏菜单。仅在会话期间抓取配置中的 Overlay 按键。Svelte 生成 Overlay 图像，扩展将图像显示在选定显示器上且不接收输入。Core 仍处理屏幕像素坐标与网格状态。
+- `scripts/install-gnome.sh` 安装已构建的 Linux 可执行文件、桌面入口及 Shell 扩展。扩展验证会话 D-Bus 客户端对应的是当前用户安装的 Clickey 可执行文件。GNOME 首次发现本地扩展需要重新登录，扩展未加载时仍可打开 Settings 编辑配置。
 - macOS 发布包执行鼠标移动/点击依赖系统“辅助功能”权限；`tauri dev` 与安装后的 `.app` 是不同的 TCC 身份。智能体在排查“开发态正常、安装态无法点击/无法控制鼠标”时，优先检查安装包是否已单独授权；adhoc 本地签名在重打包后可能需要重新授权。
 - macOS 激活时由 Native 检查 `IsSecureEventInputEnabled()`。保护开启时，Overlay 只显示 4 秒的本地化提示，不注册网格热键或开启选择会话。保护解除后可以按热键重新激活，旧提示的计时器不得关闭新会话。
 - macOS 当前全局热键链路（`tauri-plugin-global-shortcut` / `global-hotkey`）对函数键的稳定支持上限为 `F20`；Settings WebView 录制函数键时需兼容 AppKit 私有字符（`NSF*FunctionKey`），但 `F21`~`F24` 不能作为可注册的全局热键。
@@ -503,7 +506,7 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 
 #### Review
 
-- （无）
+- Fedora 45 / GNOME 51 Wayland 本地适配与用户级安装
 
 #### Done
 
