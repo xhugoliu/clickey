@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "clickey"
-version = "1.0.6"
+version = "1.0.7"
 dependencies = [
  "enigo",
  "gio",

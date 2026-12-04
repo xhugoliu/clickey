@@ -106,6 +106,7 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 > 是否最终采用这些 crate 允许调整，但调整必须在本文件相应章节写明原因与替代方案。
 
 - Linux 桌面版面向 Fedora 45 / GNOME 51 Wayland。当前用户的 Clickey Shell 扩展通过会话 D-Bus 提供全局热键、指针与显示器信息、鼠标输入及顶栏菜单。仅在会话期间抓取配置中的 Overlay 按键。Svelte 生成 Overlay 图像，扩展将图像显示在选定显示器上且不接收输入。Core 仍处理屏幕像素坐标与网格状态。
+- GNOME 遮罩 actor 存在期间暂停 Mutter 的直接扫描输出，使遮罩在顶栏隐藏、窗口覆盖整屏时仍参与合成。连续更新网格复用 actor，销毁 actor 时释放这次合成请求。
 - `scripts/install-gnome.sh` 安装已构建的 Linux 可执行文件、桌面入口及 Shell 扩展。`scripts/package-linux.sh` 将可执行文件、安装脚本、扩展与图标打包为 `Clickey_<版本>_linux_x64.tar.gz`。扩展验证会话 D-Bus 客户端对应的是当前用户安装的 Clickey 可执行文件。GNOME 首次发现本地扩展需要重新登录，扩展未加载时仍可打开 Settings 编辑配置。
 - macOS 发布包执行鼠标移动/点击依赖系统“辅助功能”权限；`tauri dev` 与安装后的 `.app` 是不同的 TCC 身份。智能体在排查“开发态正常、安装态无法点击/无法控制鼠标”时，优先检查安装包是否已单独授权；adhoc 本地签名在重打包后可能需要重新授权。
 - macOS 激活时由 Native 检查 `IsSecureEventInputEnabled()`。保护开启时，Overlay 只显示 4 秒的本地化提示，不注册网格热键或开启选择会话。保护解除后可以按热键重新激活，旧提示的计时器不得关闭新会话。

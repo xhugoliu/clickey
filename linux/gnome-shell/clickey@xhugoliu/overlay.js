@@ -29,21 +29,30 @@ export class Overlay {
       image.get_rowstride(),
     );
 
-    if (!this._actor) {
-      this._actor = new St.Widget({
+    const actor =
+      this._actor ??
+      new St.Widget({
         name: "clickey-overlay",
         reactive: false,
         can_focus: false,
       });
-      Main.uiGroup.add_child(this._actor);
+    actor.set_position(x, y);
+    actor.set_size(width, height);
+    actor.set_content(content);
+
+    if (!this._actor) {
+      Main.uiGroup.add_child(actor);
+      // Direct scanout can bypass the Shell stage when a window fills the monitor.
+      global.compositor.disable_unredirect();
+      this._actor = actor;
+      actor.connect("destroy", () => {
+        this._actor = null;
+        global.compositor.enable_unredirect();
+      });
     }
-    this._actor.set_position(x, y);
-    this._actor.set_size(width, height);
-    this._actor.set_content(content);
   }
 
   hide() {
     this._actor?.destroy();
-    this._actor = null;
   }
 }
