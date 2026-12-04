@@ -1,9 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-binary=${1:-"$project_dir/src-tauri/target/release/clickey"}
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 uuid=clickey@xhugoliu
+
+if [[ -d "$script_dir/gnome-shell/extensions/$uuid" ]]; then
+    binary=${1:-"$script_dir/clickey"}
+    extension_source="$script_dir/gnome-shell/extensions/$uuid"
+    tray_icon_source="$extension_source"
+    app_icon="$script_dir/icons/com.xhugoliu.clickey.png"
+else
+    project_dir=$(dirname -- "$script_dir")
+    binary=${1:-"$project_dir/src-tauri/target/release/clickey"}
+    extension_source="$project_dir/linux/gnome-shell/$uuid"
+    tray_icon_source="$project_dir/src-tauri/icons"
+    app_icon="$tray_icon_source/128x128.png"
+fi
+
 data_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}
 bin_dir="$HOME/.local/bin"
 app_dir="$data_dir/clickey"
@@ -22,10 +35,9 @@ install -d "$bin_dir" "$app_dir" "$extension_dir" "$icon_dir" "$data_dir/applica
 install -m 755 "$binary" "$app_dir/clickey"
 ln -sfn "$app_dir/clickey" "$bin_dir/clickey"
 
-install -m 644 "$project_dir/linux/gnome-shell/$uuid/"*.js "$extension_dir/"
-install -m 644 "$project_dir/linux/gnome-shell/$uuid/metadata.json" "$extension_dir/"
-install -m 644 "$project_dir/src-tauri/icons/"tray-{active,paused}.png "$extension_dir/"
-install -m 644 "$project_dir/src-tauri/icons/128x128.png" "$icon_dir/com.xhugoliu.clickey.png"
+install -m 644 "$extension_source/"*.js "$extension_source/metadata.json" "$extension_dir/"
+install -m 644 "$tray_icon_source/"tray-{active,paused}.png "$extension_dir/"
+install -m 644 "$app_icon" "$icon_dir/com.xhugoliu.clickey.png"
 
 cat > "$data_dir/applications/com.xhugoliu.clickey.desktop" <<'DESKTOP'
 [Desktop Entry]

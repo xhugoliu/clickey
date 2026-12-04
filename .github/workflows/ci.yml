@@ -88,9 +88,50 @@ jobs:
           overwrite: true
           retention-days: 14
 
+  build_linux:
+    name: Build Linux x64 (Fedora 45)
+    needs: check
+    if: needs.check.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    container: quay.io/fedora/fedora:45
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build dependencies
+        run: |
+          dnf -y --setopt=install_weak_deps=False install \
+            ca-certificates cargo gcc git glibc-devel gzip \
+            libayatana-appindicator-gtk3-devel librsvg2-devel \
+            pkgconf-pkg-config tar webkit2gtk4.1-devel zstd
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build Linux installer archive
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          npm run tauri:build -- --no-bundle -- --locked
+          bash scripts/package-linux.sh "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clickey-linux-x64
+          path: release-assets/Clickey_${{ needs.check.outputs.version }}_linux_x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 14
+
   publish:
     name: Publish GitHub Release
-    needs: [check, build]
+    needs: [check, build, build_linux]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

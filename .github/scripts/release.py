@@ -132,6 +132,7 @@ def publish(version):
     installers = [
         ROOT / "release-assets" / f"Clickey_{version}_aarch64.dmg",
         ROOT / "release-assets" / f"Clickey_{version}_x64.msi",
+        ROOT / "release-assets" / f"Clickey_{version}_linux_x64.tar.gz",
     ]
     for installer in installers:
         if not installer.is_file() or installer.stat().st_size == 0:

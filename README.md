@@ -58,7 +58,9 @@ Mouse 页负责动作顺序与启用状态，以及平滑移动、随机落点�
 
 ### Fedora 45 · GNOME 51 Wayland
 
-安装构建依赖后，从仓库根目录构建并安装到当前用户：
+从 [GitHub Releases](https://github.com/xhugoliu/clickey/releases) 下载 `Clickey_<版本>_linux_x64.tar.gz`，解压后在解压目录运行 `bash install-gnome.sh`，即可安装到当前用户。发布包包含 Clickey 和 GNOME Shell 扩展。若系统缺少 WebKitGTK 4.1，先运行 `sudo dnf install webkit2gtk4.1`。
+
+也可以安装构建依赖，从仓库根目录构建并安装到当前用户：
 
 ```bash
 sudo dnf install gcc glibc-devel webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel librsvg2-devel
@@ -75,9 +77,9 @@ Linux 桌面版面向 GNOME 51 Wayland，由 Shell 扩展显示遮罩并执行�
 
 在 `package.json`、`package-lock.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 和 `src-tauri/tauri.conf.json` 中同步提升版本号，例如从 `1.0.4` 升到 `1.0.5`，再推送或合并到 `main`。
 
-版本高于已发布的正式版本时，GitHub Actions 会测试并构建 Apple Silicon macOS DMG 和 Windows x64 MSI。两个安装包上传并通过 SHA-256 校验后，自动从该提交创建版本标签并发布 GitHub Release。
+版本高于已发布的正式版本时，GitHub Actions 会测试并构建 Apple Silicon macOS DMG、Windows x64 MSI 和 Fedora 45 / GNOME 51 Wayland Linux x64 安装归档。三个安装包上传并通过 SHA-256 校验后，自动从该提交创建版本标签并发布 GitHub Release。
 
-普通提交和 PR 会运行版本一致性与前端检查。可在 Actions 的 **Clickey CI and Release** 页面手动运行双平台打包，或用 **Re-run failed jobs** 重试失败的发布。
+普通提交和 PR 会运行版本一致性与前端检查。可在 Actions 的 **Clickey CI and Release** 页面手动验证三平台打包，或用 **Re-run failed jobs** 重试失败的发布。
 
 ### 常用检查命令
 
