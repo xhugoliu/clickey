@@ -115,7 +115,8 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 - macOS 构建入口默认走 `npm run tauri:build`：脚本会优先探测本机签名证书（`Developer ID Application` -> `Apple Distribution` -> `Apple Development`），找不到时显式回退到 `APPLE_SIGNING_IDENTITY="-"`。需要固定证书时优先通过环境变量覆盖，而不是改业务代码。
 - 应用内更新：macOS / Windows 使用 `tauri-plugin-updater`，端点固定为 GitHub Releases 静态 `latest.json`（`https://github.com/xhugoliu/clickey/releases/latest/download/latest.json`）；`latest.json` 只包含 `darwin-aarch64` 与 `windows-x86_64`，Linux 不写入条目。
 - Linux 不安装更新包：`check_release_update` 读取 `latest.json` 的 `version` 与当前版本比较，仅用于提示并打开 Release 页面；版本比较不处理预发布标识。
-- 更新签名密钥对通过 `tauri signer generate -w ~/.tauri/clickey.key` 生成，公钥写入 `tauri.conf.json` 的 `plugins.updater.pubkey`。CI 使用 `TAURI_SIGNING_PRIVATE_KEY`（可选 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）；私钥丢失后已安装用户无法再接收自动更新，必须离线备份。
+- 更新签名密钥对通过 `tauri signer generate -w ~/.tauri/clickey.key -p "<密码>" --ci` 生成，建议密码使用纯十六进制（`openssl rand -hex 32`），避免 Windows runner 对特殊字符的处理差异。公钥写入 `tauri.conf.json` 的 `plugins.updater.pubkey`。CI 同时使用 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`；私钥或密码丢失后已安装用户无法再接收自动更新，必须离线备份。
+- `--ci` 且不提供密码会生成空密码密钥，当前 CLI 在签名时报 `Wrong password`；密钥必须设置非空密码。
 - `createUpdaterArtifacts` 默认关闭，避免本地构建强制要求私钥；CI 检测到签名密钥后才通过 `--config` 开启，并上传 `.app.tar.gz`、`.sig` 与 `latest.json`。macOS 必须同时构建 `dmg,app`，否则不会生成 `.app.tar.gz`。
 - macOS 仍为 ad-hoc 签名：每次更新都会改变 cdhash，TCC 辅助功能/输入监控需要重新授权。拿到 Developer ID 证书并公证后，权限才能跨版本保留。
 
@@ -546,7 +547,7 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 - Settings 气泡点击 playground 完成（纯前端本地练习；复用 Core Engine 与最近一次成功应用的配置；支持命中/撤销/直达/统计）
 - 登录自启平滑移动偏慢修复（`move_mouse_to_target` 改用 `Instant` + 忙等 pacing，不再依赖被后台定时器合并放大的 `thread::sleep`；详见 9.1）
 - 快速连按激活热键死锁修复（热键注册/注销改为主线程投递执行，新增 `overlay_starting` 防重入；详见 9.2）
-- Settings 应用内更新完成（macOS / Windows 使用 Tauri updater + GitHub Releases `latest.json`；Linux 仅提示新版本并打开发布页）
+- Settings 应用内更新完成并随 1.0.9 发布（macOS / Windows 使用 Tauri updater + GitHub Releases `latest.json`；Linux 仅提示新版本并打开发布页）
 
 ---
 
