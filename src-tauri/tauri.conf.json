@@ -29,7 +29,7 @@
       "endpoints": [
         "https://github.com/xhugoliu/clickey/releases/latest/download/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNEQTM2Nzk4MjE0QTRGMDgKUldRSVQwb2htR2VqUGFaOTdRUTN1UTgyWWtRRjNrMUV0QUU1enIyeW5PaVhCYlFrSVZLa2hZblcK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQwRDkyOTk1RDFDNEE2M0MKUldROHBzVFJsU25aMEFDMGNlb1BPN1J4bzNPWW9wM1NwT09makhwd2RMWlpuOThYS0xDRDZXcTQK"
     }
   },
   "bundle": {
