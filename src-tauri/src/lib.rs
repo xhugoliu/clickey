@@ -40,8 +40,9 @@ use tauri::{LogicalPosition, LogicalSize};
 
 #[cfg(target_os = "linux")]
 use linux_shortcut::{Code, Shortcut};
+use std::sync::atomic::AtomicBool;
 #[cfg(not(target_os = "linux"))]
-use std::sync::{atomic::AtomicBool, Arc};
+use std::sync::Arc;
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 use tauri::{PhysicalPosition, PhysicalSize};
 use tauri_plugin_autostart::ManagerExt as AutoLaunchExt;
