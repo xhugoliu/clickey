@@ -17,7 +17,7 @@ Use layered grids and muscle memory to reduce back-and-forth switching between k
 
 ## ⚡ Default Flow
 
-1. Press the activation hotkey to open the overlay on the display currently under the cursor.
+1. Press the activation hotkey to open the overlay on the display currently under the cursor; pressing the same hotkey again cancels the current session without performing any action.
 2. Press the keys for the current layer to keep shrinking the region.
 3. Use `Enter` to switch actions, Arrow keys to nudge the region, and `Backspace` to undo when needed.
 4. Continue through the remaining layers, or press `Space` to execute at the center of the current region.
@@ -50,7 +50,7 @@ The General page in Settings shows the current version and provides a "Check for
 - macOS and Windows: a new version can be downloaded and installed in place, then the app restarts.
 - Linux: Clickey only reports the new version and opens the release page; install the archive manually.
 - A failed update check is retried once automatically, and macOS / Windows follow the system proxy settings.
-- macOS builds are ad-hoc signed, so a system may ask you to re-enable Accessibility after an update. If the activation hotkey still does not work, check Input Monitoring as well.
+- macOS builds are ad-hoc signed, so the system may ask you to re-enable Accessibility after an update. If the activation hotkey still does not work, check Input Monitoring as well.
 - Windows uses an MSI installer, so the update may show a UAC elevation prompt.
 
 In-app updates use a `latest.json` file on GitHub Releases and need no extra service. The first release with update support still has to be installed manually; later versions can update in place.
@@ -68,6 +68,31 @@ In-app updates use a `latest.json` file on GitHub Releases and need no extra ser
 - Build the desktop app: `npm run tauri:build`
 - Build the frontend only: `npm run build`
 
+### Fedora 45 · GNOME 51 Wayland
+
+Download `Clickey_<version>_linux_x64.tar.gz` from [GitHub Releases](https://github.com/xhugoliu/clickey/releases), extract it, and run `bash install-gnome.sh` from the extracted directory to install Clickey for the current user. The archive includes both Clickey and the GNOME Shell extension. If WebKitGTK 4.1 is missing, run `sudo dnf install webkit2gtk4.1` first.
+
+You can also install build dependencies, build from the repository root, and install for the current user:
+
+```bash
+sudo dnf install gcc glibc-devel webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel librsvg2-devel
+npm ci
+npm run tauri:build -- --no-bundle
+bash scripts/install-gnome.sh
+```
+
+After the first installation, log out and log back in once so GNOME Shell discovers the Clickey extension. Launch **Clickey** from the app menu and press `Ctrl+;` by default to open the grid. The top-bar Clickey icon opens the Settings / Pause / Quit menu. The Settings window can also be opened before the extension is loaded.
+
+The Linux build targets GNOME 51 Wayland, where the Shell extension renders the overlay and performs pointer actions. The extension connects to the current user's installed Clickey binary, so use the installation flow above when debugging global hotkeys and mouse actions.
+
+### Automated GitHub Releases
+
+Bump the version consistently across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` (for example from `1.0.4` to `1.0.5`), then push or merge to `main`.
+
+When the version is newer than the latest published stable release, GitHub Actions tests and builds the Apple Silicon macOS DMG, Windows x64 MSI, and Fedora 45 / GNOME 51 Wayland Linux x64 archive. After all assets are uploaded and verified by SHA-256, it creates the version tag from that commit and publishes the GitHub Release.
+
+Regular pushes and PRs run version consistency and frontend checks. You can trigger **Clickey CI and Release** manually to verify three-platform packaging, or use **Re-run failed jobs** to retry a failed release.
+
 ### Common Checks
 
 - Tests: `npm test`
@@ -77,6 +102,7 @@ In-app updates use a `latest.json` file on GitHub Releases and need no extra ser
 
 ## 🍎 macOS Notes
 
+- If activating Clickey shows a "macOS Secure Keyboard Input is enabled" notice, move focus to a regular text field or browser address bar and press the activation hotkey again. The notice disappears automatically without restarting Clickey.
 - `tauri dev` and the packaged `Clickey.app` are separate TCC identities on macOS. Working in development does not mean the installed app is already authorized.
 - If the installed app can open the overlay but cannot move or click the mouse, move `Clickey.app` to `/Applications`, then re-authorize it in `System Settings > Privacy & Security > Accessibility`.
 - If the activation hotkey also does not work, check `Input Monitoring` as well.
