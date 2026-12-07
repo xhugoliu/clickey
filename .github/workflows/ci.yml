@@ -18,10 +18,21 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
+      updater: ${{ steps.updater.outputs.enabled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Detect updater signing key
+        id: updater
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Check versions and plan release
         id: version
         env:
@@ -49,14 +60,18 @@ jobs:
         include:
           - platform: macOS Apple Silicon
             runner: macos-15
-            bundle: dmg
+            bundles: dmg,app
+            bundle_dir: dmg
             bundle_suffix: aarch64.dmg
             asset_suffix: aarch64.dmg
+            updater_kind: macos
           - platform: Windows x64
             runner: windows-2025
-            bundle: msi
+            bundles: msi
+            bundle_dir: msi
             bundle_suffix: x64_en-US.msi
             asset_suffix: x64.msi
+            updater_kind: windows
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,17 +86,41 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.check.outputs.version }}
-          BUNDLE: ${{ matrix.bundle }}
+          BUNDLES: ${{ matrix.bundles }}
+          BUNDLE_DIR: ${{ matrix.bundle_dir }}
           BUNDLE_SUFFIX: ${{ matrix.bundle_suffix }}
           ASSET_SUFFIX: ${{ matrix.asset_suffix }}
+          UPDATER_ENABLED: ${{ needs.check.outputs.updater }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          npm run tauri:build -- --bundles "$BUNDLE" -- --locked
+          updater_args=()
+          if [[ "$UPDATER_ENABLED" == "true" ]]; then
+            updater_args=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          npm run tauri:build -- --bundles "$BUNDLES" "${updater_args[@]}" -- --locked
           mkdir -p release-assets
-          cp "src-tauri/target/release/bundle/$BUNDLE/Clickey_${VERSION}_$BUNDLE_SUFFIX" \
+          cp "src-tauri/target/release/bundle/$BUNDLE_DIR/Clickey_${VERSION}_$BUNDLE_SUFFIX" \
             "release-assets/Clickey_${VERSION}_$ASSET_SUFFIX"
+      - name: Collect updater artifacts
+        if: needs.check.outputs.updater == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          UPDATER_KIND: ${{ matrix.updater_kind }}
+        run: |
+          if [[ "$UPDATER_KIND" == "macos" ]]; then
+            cp "src-tauri/target/release/bundle/macos/Clickey.app.tar.gz" \
+              "release-assets/Clickey_${VERSION}_aarch64.app.tar.gz"
+            cp "src-tauri/target/release/bundle/macos/Clickey.app.tar.gz.sig" \
+              "release-assets/Clickey_${VERSION}_aarch64.app.tar.gz.sig"
+          else
+            cp "src-tauri/target/release/bundle/msi/Clickey_${VERSION}_x64_en-US.msi.sig" \
+              "release-assets/Clickey_${VERSION}_x64.msi.sig"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: clickey-${{ matrix.bundle }}
+          name: clickey-${{ matrix.bundle_dir }}
           path: release-assets/
           if-no-files-found: error
           compression-level: 0
@@ -152,4 +191,5 @@ jobs:
       - name: Verify installers and publish
         env:
           GH_TOKEN: ${{ github.token }}
+          UPDATER_ENABLED: ${{ needs.check.outputs.updater }}
         run: python3 .github/scripts/release.py publish

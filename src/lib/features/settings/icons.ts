@@ -8,6 +8,7 @@ export type AppIconName =
   | "language"
   | "theme"
   | "config"
+  | "update"
   | "selectArrows"
   | "import"
   | "export"

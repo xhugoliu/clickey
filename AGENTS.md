@@ -85,6 +85,7 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 - 热键编辑：activation + controls
 - 热键录制：`trigger` / `switchAction` / `nudgeUp/Down/Left/Right` 支持点击录制（Esc 取消、Backspace 清空）
 - 通用设置启动项：复选框控制“开机自启动”（默认关闭，变更在下次登录系统生效）与“启动时打开设置页”（默认开启，变更在下次启动生效）；开机自启动场景始终静默常驻托盘，不自动弹出 Settings
+- 通用页“更新”：显示当前版本，支持检查更新；macOS / Windows 可下载并安装，Linux 仅打开发布页；SSR/浏览器环境下不触发原生更新 API
 - 设置页主题：`跟随系统 / 浅色 / 深色`，仅作用于 Settings WebView
 - 配置操作：`导入 / 导出 / 打开目录 / 恢复默认`
 - 鼠标行为配置：动作循环与禁用集合（含 `drag`、`doubleLeft`、`ctrlLeft`、`cmdLeft`、`shiftLeft`），以及平滑移动、按压时长、落点随机、速度随机、曲率/抖动、远距离提速与步进策略；关闭“指针平滑移动”时，这组隐藏参数整体不参与执行与校验
@@ -112,13 +113,19 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 - macOS 激活时由 Native 检查 `IsSecureEventInputEnabled()`。保护开启时，Overlay 只显示 4 秒的本地化提示，不注册网格热键或开启选择会话。保护解除后可以按热键重新激活，旧提示的计时器不得关闭新会话。
 - macOS 当前全局热键链路（`tauri-plugin-global-shortcut` / `global-hotkey`）对函数键的稳定支持上限为 `F20`；Settings WebView 录制函数键时需兼容 AppKit 私有字符（`NSF*FunctionKey`），但 `F21`~`F24` 不能作为可注册的全局热键。
 - macOS 构建入口默认走 `npm run tauri:build`：脚本会优先探测本机签名证书（`Developer ID Application` -> `Apple Distribution` -> `Apple Development`），找不到时显式回退到 `APPLE_SIGNING_IDENTITY="-"`。需要固定证书时优先通过环境变量覆盖，而不是改业务代码。
+- 应用内更新：macOS / Windows 使用 `tauri-plugin-updater`，端点固定为 GitHub Releases 静态 `latest.json`（`https://github.com/xhugoliu/clickey/releases/latest/download/latest.json`）；`latest.json` 只包含 `darwin-aarch64` 与 `windows-x86_64`，Linux 不写入条目。
+- Linux 不安装更新包：`check_release_update` 读取 `latest.json` 的 `version` 与当前版本比较，仅用于提示并打开 Release 页面；版本比较不处理预发布标识。
+- 更新签名密钥对通过 `tauri signer generate -w ~/.tauri/clickey.key` 生成，公钥写入 `tauri.conf.json` 的 `plugins.updater.pubkey`。CI 使用 `TAURI_SIGNING_PRIVATE_KEY`（可选 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）；私钥丢失后已安装用户无法再接收自动更新，必须离线备份。
+- `createUpdaterArtifacts` 默认关闭，避免本地构建强制要求私钥；CI 检测到签名密钥后才通过 `--config` 开启，并上传 `.app.tar.gz`、`.sig` 与 `latest.json`。macOS 必须同时构建 `dmg,app`，否则不会生成 `.app.tar.gz`。
+- macOS 仍为 ad-hoc 签名：每次更新都会改变 cdhash，TCC 辅助功能/输入监控需要重新授权。拿到 Developer ID 证书并公证后，权限才能跨版本保留。
 
 ### 2.4 测试与质量（目标，不一定立即落地）
 
 - Core Engine（TS 纯逻辑）：单测覆盖率目标 **100%**
 - Rust：`cargo fmt`、`cargo clippy`、`cargo test`
 - 前端：Prettier、ESLint
-- GitHub Actions 在推送 `main` 和提交 PR 时校验 npm、Cargo、Tauri 版本及前端。仅当 `main` 上的稳定版本高于已发布版本时，才为触发提交构建并发布 Apple Silicon DMG、Windows x64 MSI 和 Fedora 45 / GNOME 51 Wayland Linux x64 安装归档。Linux 在 Fedora 45 容器中编译，发布前校验三份资产的 SHA-256。手动运行只验证打包，发布失败可重跑原工作流。
+- GitHub Actions 在推送 `main` 和提交 PR 时校验 npm、Cargo、Tauri 版本及前端。仅当 `main` 上的稳定版本高于已发布版本时，才为触发提交构建并发布 Apple Silicon DMG、Windows x64 MSI 和 Fedora 45 / GNOME 51 Wayland Linux x64 安装归档。Linux 在 Fedora 45 容器中编译，发布前校验全部资产的 SHA-256。手动运行只验证打包，发布失败可重跑原工作流。
+- 配置更新签名密钥后，构建任务会额外产出 macOS `.app.tar.gz`、Windows `.msi.sig` 与 `.sig` 文件；发布任务据此生成 `latest.json` 一并上传，再发布 Release。未配置密钥时保持原有三份资产，CI 不失败。
 
 ---
 
@@ -539,6 +546,7 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 - Settings 气泡点击 playground 完成（纯前端本地练习；复用 Core Engine 与最近一次成功应用的配置；支持命中/撤销/直达/统计）
 - 登录自启平滑移动偏慢修复（`move_mouse_to_target` 改用 `Instant` + 忙等 pacing，不再依赖被后台定时器合并放大的 `thread::sleep`；详见 9.1）
 - 快速连按激活热键死锁修复（热键注册/注销改为主线程投递执行，新增 `overlay_starting` 防重入；详见 9.2）
+- Settings 应用内更新完成（macOS / Windows 使用 Tauri updater + GitHub Releases `latest.json`；Linux 仅提示新版本并打开发布页）
 
 ---
 

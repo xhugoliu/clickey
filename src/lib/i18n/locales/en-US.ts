@@ -38,6 +38,24 @@ const en: Record<TranslationKey, string> = {
     "Auto-started launches stay in the tray and do not open Settings.",
   "general.openSettingsOnLaunch": "Open settings on launch",
   "general.configLabel": "Config",
+  "update.label": "Updates",
+  "update.currentVersion": "Current version",
+  "update.check": "Check for updates",
+  "update.checking": "Checking for updates...",
+  "update.upToDate": "You are up to date.",
+  "update.available": "Version {version} is available.",
+  "update.linuxHint":
+    "In-app installation is not available on Linux yet. Download the installer from the release page.",
+  "update.openRelease": "Open release page",
+  "update.downloadAndInstall": "Download and install",
+  "update.downloading": "Downloading update...",
+  "update.installed":
+    "The update is installed. If the app did not restart automatically, reopen it manually.",
+  "update.restart": "Restart app",
+  "update.error":
+    "Could not check for updates. Try again later or download it from the release page.",
+  "update.installError":
+    "Could not install the update. Download it from the release page instead.",
   "playground.section": "Playground",
   "playground.title": "Bubble Playground",
   "playground.prompt.ready": "Click to start",

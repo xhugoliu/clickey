@@ -37,6 +37,7 @@
   import Palette from "@lucide/svelte/icons/palette";
   import Pilcrow from "@lucide/svelte/icons/pilcrow";
   import Pipette from "@lucide/svelte/icons/pipette";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Rocket from "@lucide/svelte/icons/rocket";
   import Rows3 from "@lucide/svelte/icons/rows-3";
@@ -71,6 +72,7 @@
     language: Languages,
     theme: Palette,
     config: SlidersHorizontal,
+    update: RefreshCw,
     selectArrows: ChevronsUpDown,
     import: FileInput,
     export: FileOutput,

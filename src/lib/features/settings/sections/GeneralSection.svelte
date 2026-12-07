@@ -7,6 +7,7 @@
   import AppIcon from "$lib/features/settings/ui/AppIcon.svelte";
   import { controlInputSpaceWrapClass } from "$lib/features/settings/ui/control-classes";
   import FieldLabel from "$lib/features/settings/ui/FieldLabel.svelte";
+  import UpdateCard from "$lib/features/settings/ui/UpdateCard.svelte";
 
   let {
     localeValue,
@@ -194,5 +195,7 @@
         </label>
       </div>
     </div>
+
+    <UpdateCard />
   </div>
 </SettingsCard>

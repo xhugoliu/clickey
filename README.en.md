@@ -43,6 +43,17 @@ The Mouse page manages action order, enabled states, smooth movement, randomized
 
 Configuration is persisted as override JSON. `settings.override.json` only stores values that differ from the defaults, and `Open Directory` opens the config location directly.
 
+## 🔄 Updates
+
+The General page in Settings shows the current version and provides a "Check for updates" action.
+
+- macOS and Windows: a new version can be downloaded and installed in place, then the app restarts.
+- Linux: Clickey only reports the new version and opens the release page; install the archive manually.
+- macOS builds are ad-hoc signed, so a system may ask you to re-enable Accessibility after an update. If the activation hotkey still does not work, check Input Monitoring as well.
+- Windows uses an MSI installer, so the update may show a UAC elevation prompt.
+
+In-app updates use a `latest.json` file on GitHub Releases and need no extra service. The first release with update support still has to be installed manually; later versions can update in place.
+
 ## 🛠️ Run and Build
 
 ### Run from Source

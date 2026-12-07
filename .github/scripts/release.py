@@ -5,11 +5,23 @@ import os
 import re
 import subprocess
 import tomllib
+from datetime import datetime, timezone
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+
+UPDATER_PLATFORMS = {
+    "darwin-aarch64": (
+        "Clickey_{version}_aarch64.app.tar.gz",
+        "Clickey_{version}_aarch64.app.tar.gz.sig",
+    ),
+    "windows-x86_64": (
+        "Clickey_{version}_x64.msi",
+        "Clickey_{version}_x64.msi.sig",
+    ),
+}
 
 
 def version_parts(value):
@@ -120,6 +132,42 @@ def verify_uploads(tag, installers):
             raise SystemExit(f"Could not verify the uploaded {installer.name}.")
 
 
+def updater_enabled():
+    return os.environ.get("UPDATER_ENABLED", "").strip().lower() == "true"
+
+
+def updater_assets(version):
+    return [
+        ROOT / "release-assets" / f"Clickey_{version}_aarch64.app.tar.gz",
+        ROOT / "release-assets" / f"Clickey_{version}_aarch64.app.tar.gz.sig",
+        ROOT / "release-assets" / f"Clickey_{version}_x64.msi.sig",
+    ]
+
+
+def write_latest_json(version, tag, repo):
+    base_url = f"https://github.com/{repo}/releases/download/{tag}"
+    platforms = {}
+    for target, (artifact, signature) in UPDATER_PLATFORMS.items():
+        signature_path = ROOT / "release-assets" / signature.format(version=version)
+        platforms[target] = {
+            "url": f"{base_url}/{artifact.format(version=version)}",
+            "signature": signature_path.read_text(encoding="utf-8").strip(),
+        }
+    payload = {
+        "version": version,
+        "pub_date": datetime.now(timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z"),
+        "platforms": platforms,
+    }
+    path = ROOT / "release-assets" / "latest.json"
+    path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return path
+
+
 def publish(version):
     if not is_main_push():
         raise SystemExit("Publishing requires a push to main.")
@@ -129,14 +177,18 @@ def publish(version):
         print(f"Skipping {tag}: this version or a newer stable version is published.")
         return
 
-    installers = [
+    assets = [
         ROOT / "release-assets" / f"Clickey_{version}_aarch64.dmg",
         ROOT / "release-assets" / f"Clickey_{version}_x64.msi",
         ROOT / "release-assets" / f"Clickey_{version}_linux_x64.tar.gz",
     ]
-    for installer in installers:
-        if not installer.is_file() or installer.stat().st_size == 0:
-            raise SystemExit(f"Missing installer: {installer.name}")
+    if updater_enabled():
+        assets.extend(updater_assets(version))
+    for asset in assets:
+        if not asset.is_file() or asset.stat().st_size == 0:
+            raise SystemExit(f"Missing installer: {asset.name}")
+    if updater_enabled():
+        assets.append(write_latest_json(version, tag, os.environ["GITHUB_REPOSITORY"]))
 
     commit = os.environ["GITHUB_SHA"]
     verify_tag(tag, commit)
@@ -159,8 +211,8 @@ def publish(version):
     ):
         raise SystemExit(f"{tag} already has a draft from another commit or author.")
 
-    gh("release", "upload", tag, *(str(path) for path in installers), "--clobber")
-    verify_uploads(tag, installers)
+    gh("release", "upload", tag, *(str(path) for path in assets), "--clobber")
+    verify_uploads(tag, assets)
     print(gh("release", "edit", tag, "--draft=false", "--latest"))
 
 

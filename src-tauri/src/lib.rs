@@ -264,6 +264,10 @@ const TRAY_ICON_PAUSED_PNG: &[u8] = include_bytes!("../icons/tray-paused.png");
 const AUTOSTART_ARG: &str = "--autostart";
 
 const ERR_CONFIG_DIR_UNAVAILABLE: &str = "ERR_CONFIG_DIR_UNAVAILABLE";
+#[cfg(target_os = "linux")]
+const ERR_UPDATE_CHECK_FAILED: &str = "ERR_UPDATE_CHECK_FAILED";
+#[cfg(not(target_os = "linux"))]
+const ERR_UPDATE_UNSUPPORTED: &str = "ERR_UPDATE_UNSUPPORTED";
 const ERR_CONFIG_SERIALIZE_FAILED: &str = "ERR_CONFIG_SERIALIZE_FAILED";
 const ERR_CONFIG_PERSIST_FAILED: &str = "ERR_CONFIG_PERSIST_FAILED";
 const ERR_BACKEND_STATE_UNAVAILABLE: &str = "ERR_BACKEND_STATE_UNAVAILABLE";
@@ -1303,6 +1307,109 @@ fn get_config_dir(app: AppHandle) -> Result<String, String> {
     Ok(dir.to_string_lossy().into_owned())
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReleaseUpdateInfo {
+    latest_version: String,
+    release_url: String,
+}
+
+#[cfg(target_os = "linux")]
+fn parse_version_triplet(value: &str) -> Option<(u64, u64, u64)> {
+    let headline = value.trim().trim_start_matches('v');
+    let core = headline.split(['-', '+']).next().unwrap_or(headline);
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next()?.parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((major, minor, patch))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod update_version_tests {
+    use super::parse_version_triplet;
+
+    #[test]
+    fn parses_stable_and_prefixed_versions() {
+        assert_eq!(parse_version_triplet("1.0.8"), Some((1, 0, 8)));
+        assert_eq!(parse_version_triplet("v1.2.3"), Some((1, 2, 3)));
+        assert_eq!(parse_version_triplet("1.2.3-beta.1"), Some((1, 2, 3)));
+    }
+
+    #[test]
+    fn rejects_incomplete_versions() {
+        assert_eq!(parse_version_triplet("1.2"), None);
+        assert_eq!(parse_version_triplet("1.2.3.4"), None);
+        assert_eq!(parse_version_triplet("latest"), None);
+    }
+}
+
+/// Linux 没有官方 updater 可直接安装的 AppImage/deb 产物，这里只读取
+/// GitHub Releases 上的 `latest.json` 判断是否有新版本，安装仍由用户手动完成。
+#[tauri::command]
+async fn check_release_update(app: AppHandle) -> Result<Option<ReleaseUpdateInfo>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let latest_json_url =
+            "https://github.com/xhugoliu/clickey/releases/latest/download/latest.json";
+        let current_version = app.package_info().version.to_string();
+        // 与 tauri-plugin-updater 一致：reqwest 只负责 HTTPS 传输，由 ring 提供
+        // 加密实现，避免在 Fedora 构建机上额外编译 aws-lc。
+        if rustls::crypto::CryptoProvider::get_default().is_none() {
+            let _ = rustls::crypto::ring::default_provider().install_default();
+        }
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .user_agent("Clickey-Update-Check")
+            .build()
+            .map_err(|_| error_code(ERR_UPDATE_CHECK_FAILED))?;
+        let response = client
+            .get(latest_json_url)
+            .send()
+            .await
+            .map_err(|_| error_code(ERR_UPDATE_CHECK_FAILED))?;
+        if !response.status().is_success() {
+            return Err(error_code(ERR_UPDATE_CHECK_FAILED));
+        }
+        let payload: Value = response
+            .json()
+            .await
+            .map_err(|_| error_code(ERR_UPDATE_CHECK_FAILED))?;
+        let latest_version = payload
+            .get("version")
+            .and_then(Value::as_str)
+            .map(|value| value.trim().trim_start_matches('v').to_string())
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| error_code(ERR_UPDATE_CHECK_FAILED))?;
+        let latest_triplet = parse_version_triplet(&latest_version);
+        let is_newer = match (latest_triplet, parse_version_triplet(&current_version)) {
+            (Some(latest), Some(current)) => latest > current,
+            _ => latest_version != current_version.trim_start_matches('v'),
+        };
+        if !is_newer {
+            return Ok(None);
+        }
+        // 只在版本号可解析时用它拼接 URL，避免把远端字符串原样带进链接。
+        let latest_version = latest_triplet
+            .map(|(major, minor, patch)| format!("{major}.{minor}.{patch}"))
+            .unwrap_or(latest_version);
+        Ok(Some(ReleaseUpdateInfo {
+            release_url: format!(
+                "https://github.com/xhugoliu/clickey/releases/tag/v{latest_version}"
+            ),
+            latest_version,
+        }))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        Err(error_code(ERR_UPDATE_UNSUPPORTED))
+    }
+}
+
 #[tauri::command]
 fn export_override_json(state: State<'_, AppState>) -> Result<String, String> {
     let config = get_state_config(state.inner())?;
@@ -1625,6 +1732,8 @@ pub fn run() {
             tray_menu_items: Mutex::new(None),
         })
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(autostart_plugin)
         .invoke_handler(tauri::generate_handler![
             apply_config,
@@ -1632,6 +1741,7 @@ pub fn run() {
             reset_config,
             set_locale,
             get_config_dir,
+            check_release_update,
             export_override_json,
             import_override_json,
             native_click,

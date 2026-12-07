@@ -1,6 +1,6 @@
 {
   "name": "clickey",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "author": "xhugoliu",
   "description": "Keyboard-driven layered grid tool for precise mouse movement and clicking.",
   "type": "module",
@@ -28,8 +28,10 @@
   "license": "MIT",
   "dependencies": {
     "@lucide/svelte": "^0.577.0",
-    "@tauri-apps/api": "^2",
+    "@tauri-apps/api": "2.10.1",
     "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-process": "2.3.1",
+    "@tauri-apps/plugin-updater": "2.10.1",
     "svelte-dnd-action": "^0.9.69"
   },
   "devDependencies": {
