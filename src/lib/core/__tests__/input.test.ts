@@ -47,7 +47,7 @@ function makeConfig(): AppConfig {
         "shiftLeft",
       ],
       smoothMove: true,
-      moveDurationMs: 120,
+      moveDurationMs: 220,
       moveStepMs: 8,
       pressDurationMs: 24,
       landingRadiusPx: 1,

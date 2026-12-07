@@ -217,7 +217,7 @@ fn default_mouse_smooth_move() -> bool {
 }
 
 fn default_mouse_move_duration_ms() -> u32 {
-    120
+    220
 }
 
 fn default_mouse_move_step_ms() -> u32 {

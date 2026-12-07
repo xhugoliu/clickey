@@ -196,6 +196,9 @@ struct AppState {
     overlay_generation: AtomicU64,
     #[cfg(target_os = "linux")]
     overlay_presentation: Mutex<OverlayPresentation>,
+    /// 遮罩正在启动（后台线程注册热键中）。防止快速连按时重复进入启动流程，
+    /// 避免“主线程热键回调等锁 / 后台线程等主线程注册”的互等死锁。
+    overlay_starting: AtomicBool,
     #[cfg(target_os = "macos")]
     secure_input_hint_id: AtomicU64,
     overlay_lifecycle: Mutex<()>,
@@ -1246,14 +1249,10 @@ fn apply_runtime_config(
         .lock()
         .map(|guard| *guard)
         .unwrap_or(false);
-    if overlay_active && !paused {
-        let _lifecycle_guard = state
-            .overlay_lifecycle
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if overlay_session_is_active(state) {
-            register_overlay_hotkeys(app, state, &config)?;
-        }
+    if overlay_active && !paused && overlay_session_is_active(state) {
+        // 与 trigger_overlay 保持一致：不在持有 overlay_lifecycle 锁时调用热键注册，
+        // 避免注册 API 等待主线程时与主线程回调互等。
+        register_overlay_hotkeys(app, state, &config)?;
     } else if overlay_active {
         hide_overlay(app, state);
     }
@@ -1482,6 +1481,8 @@ fn handle_shortcut_pressed(app: &AppHandle, shortcut_id: u32) {
         if overlay_active {
             println!("[shortcut] activation cancels active overlay");
             request_hide_overlay(app, state.inner());
+        } else if state.overlay_starting.load(Ordering::SeqCst) {
+            println!("[shortcut] activation already starting; ignoring");
         } else {
             trigger_overlay(app);
         }
@@ -1608,6 +1609,7 @@ pub fn run() {
             overlay_generation: AtomicU64::new(0),
             #[cfg(target_os = "linux")]
             overlay_presentation: Mutex::new(OverlayPresentation::default()),
+            overlay_starting: AtomicBool::new(false),
             #[cfg(target_os = "macos")]
             secure_input_hint_id: AtomicU64::new(0),
             overlay_lifecycle: Mutex::new(()),
@@ -2394,54 +2396,54 @@ fn trigger_overlay(app: &AppHandle) {
     let config_for_overlay = config.clone();
     let region_for_overlay = region.clone();
     let action_for_overlay = action.clone();
+    state.overlay_starting.store(true, Ordering::SeqCst);
+    // 后台线程只负责把工作投递回主线程，不调用 plugin 的热键注册 API：
+    // register_multiple 内部持有 plugin 的 shortcuts 锁并等待主线程执行；若从后台线程
+    // 调用，而主线程正处于热键回调（回调同样需要这把锁），就会互等死锁。
+    // run_on_main_thread 从后台线程投递是异步的，不等待也不持有 plugin 锁。
+    let register_app = app_handle.clone();
+    let register_app_inner = register_app.clone();
     std::thread::spawn(move || {
-        let overlay_state = app_handle.state::<AppState>();
-        let registration_result = {
-            let _lifecycle_guard = overlay_state
-                .overlay_lifecycle
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Err(err) = register_app.run_on_main_thread(move || {
+            let overlay_state = register_app_inner.state::<AppState>();
             if !overlay_session_is_current(overlay_state.inner(), generation) {
+                overlay_state
+                    .overlay_starting
+                    .store(false, Ordering::SeqCst);
                 return;
             }
-
-            if let Err(err) =
-                register_overlay_hotkeys(&app_handle, overlay_state.inner(), &config_for_keys)
-            {
-                Err(err)
-            } else if !overlay_session_is_current(overlay_state.inner(), generation) {
-                let _ = unregister_overlay_hotkeys(&app_handle, overlay_state.inner());
+            if let Err(err) = register_overlay_hotkeys(
+                &register_app_inner,
+                overlay_state.inner(),
+                &config_for_keys,
+            ) {
+                println!("[hotkeys] overlay register failed: {}", err);
+                hide_overlay(&register_app_inner, overlay_state.inner());
+                overlay_state
+                    .overlay_starting
+                    .store(false, Ordering::SeqCst);
                 return;
-            } else {
-                Ok(())
             }
-        };
-
-        if let Err(err) = registration_result {
-            println!("[hotkeys] overlay register failed: {}", err);
-            hide_overlay(&app_handle, overlay_state.inner());
-            return;
-        }
-
-        // Window operations must run after the registration lock is released. Otherwise a
-        // second activation can block the main thread while the background thread waits for it.
-        let show_app = app_handle.clone();
-        if let Err(err) = app_handle.run_on_main_thread(move || {
-            let show_state = show_app.state::<AppState>();
-            if !overlay_session_is_current(show_state.inner(), generation) {
+            if !overlay_session_is_current(overlay_state.inner(), generation) {
+                let _ = unregister_overlay_hotkeys(&register_app_inner, overlay_state.inner());
+                overlay_state
+                    .overlay_starting
+                    .store(false, Ordering::SeqCst);
                 return;
             }
             emit_overlay_activate(
-                &show_app,
-                show_state.inner(),
+                &register_app_inner,
+                overlay_state.inner(),
                 region_for_overlay,
                 config_for_overlay,
                 action_for_overlay,
             );
             println!("[overlay] shown generation={}", generation);
+            overlay_state
+                .overlay_starting
+                .store(false, Ordering::SeqCst);
         }) {
-            println!("[overlay] failed to schedule show: {}", err);
-            hide_overlay(&app_handle, overlay_state.inner());
+            println!("[overlay] failed to schedule activation: {}", err);
         }
     });
 }
@@ -2469,22 +2471,27 @@ fn invalidate_overlay_session(state: &AppState) -> u64 {
 
 fn request_hide_overlay(app: &AppHandle, state: &AppState) {
     let generation = invalidate_overlay_session(state);
+    state.overlay_starting.store(false, Ordering::SeqCst);
     clear_overlay_runtime(app, state);
 
+    // 与激活路径同理：注销也要回到主线程执行，避免后台线程持 plugin 锁等待主线程。
     let cleanup_app = app.clone();
+    let cleanup_app_inner = cleanup_app.clone();
     std::thread::spawn(move || {
-        let cleanup_state = cleanup_app.state::<AppState>();
-        let _lifecycle_guard = cleanup_state
-            .overlay_lifecycle
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if cleanup_state.overlay_generation.load(Ordering::SeqCst) != generation
-            || overlay_session_is_active(cleanup_state.inner())
-        {
-            return;
-        }
-        let _ = unregister_overlay_hotkeys(&cleanup_app, cleanup_state.inner());
-        println!("[overlay] hidden generation={}", generation);
+        let _ = cleanup_app.run_on_main_thread(move || {
+            let cleanup_state = cleanup_app_inner.state::<AppState>();
+            if cleanup_state.overlay_generation.load(Ordering::SeqCst) != generation
+                || overlay_session_is_active(cleanup_state.inner())
+            {
+                return;
+            }
+            let _lifecycle_guard = cleanup_state
+                .overlay_lifecycle
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let _ = unregister_overlay_hotkeys(&cleanup_app_inner, cleanup_state.inner());
+            println!("[overlay] hidden generation={}", generation);
+        });
     });
 }
 
@@ -2524,6 +2531,7 @@ fn finish_hide_overlay(app: &AppHandle, state: &AppState) {
 
 fn hide_overlay(app: &AppHandle, state: &AppState) {
     let _ = invalidate_overlay_session(state);
+    state.overlay_starting.store(false, Ordering::SeqCst);
     finish_hide_overlay(app, state);
 }
 
@@ -2809,7 +2817,48 @@ fn move_mouse_to_target(
         (distance * jitter_ratio).clamp(0.35, 2.6)
     };
 
+    // macOS 对 launchd 登录项的后台进程做定时器合并：短 thread::sleep(8ms) 实测会被
+    // 拉长约 20~30ms 且每次 sleep 还有固定额外开销，逐 step sleep 会把误差按步数累积，
+    // 导致自启后移动慢数倍（实测约 3.7 倍）。这里保留 step_randomness / step_distance_boost
+    // 等参数计算每步的“计划时间点”，按总预算 move_duration_ms 缩放后用 Instant + 忙等投递；
+    // 不依赖本进程定时器，后台自启也能按预算时长完成动画。忙等只在动画期间占用一个核心，
+    // 时长由配置上限约束（默认约 120ms）。
+    let mut planned_total = 0.0f64;
+    let mut planned_points: Vec<f64> = Vec::with_capacity(steps as usize);
+    planned_points.push(0.0);
+    for _ in 1..steps {
+        let sleep_center = 1.0 - (cfg.step_distance_boost.clamp(0.0, 0.95) * distance_boost);
+        let step_randomness = cfg.step_randomness.clamp(0.0, 0.95);
+        let sleep_min = (sleep_center - step_randomness).clamp(0.1, 1.5);
+        let sleep_max = (sleep_center + step_randomness).clamp(sleep_min, 2.0);
+        let sleep_scale = rng.range_f64(sleep_min, sleep_max);
+        let sleep_ms = ((base_step_ms as f64) * sleep_scale)
+            .round()
+            .clamp(1.0, cfg.max_step_sleep_ms.max(1) as f64);
+        planned_total += sleep_ms;
+        planned_points.push(planned_total);
+    }
+    let schedule_scale = if planned_total > 0.0 {
+        move_duration_ms as f64 / planned_total
+    } else {
+        1.0
+    };
+    let planned_ms: Vec<u64> = planned_points
+        .iter()
+        .map(|value| (value * schedule_scale).round() as u64)
+        .collect();
+
+    let started = std::time::Instant::now();
     for step in 1..=steps {
+        let target_ms = if step == steps {
+            move_duration_ms
+        } else {
+            planned_ms[step as usize]
+        };
+        while started.elapsed() < Duration::from_millis(target_ms) {
+            std::hint::spin_loop();
+        }
+
         let raw_t = step as f64 / steps as f64;
         let t = ease_in_out_cubic(raw_t);
         let one_minus_t = 1.0 - t;
@@ -2829,18 +2878,6 @@ fn move_mouse_to_target(
         }
 
         pointer.move_to(x.round() as i32, y.round() as i32)?;
-
-        if step < steps {
-            let sleep_center = 1.0 - (cfg.step_distance_boost.clamp(0.0, 0.95) * distance_boost);
-            let step_randomness = cfg.step_randomness.clamp(0.0, 0.95);
-            let sleep_min = (sleep_center - step_randomness).clamp(0.1, 1.5);
-            let sleep_max = (sleep_center + step_randomness).clamp(sleep_min, 2.0);
-            let sleep_scale = rng.range_f64(sleep_min, sleep_max);
-            let sleep_ms = ((base_step_ms as f64) * sleep_scale)
-                .round()
-                .clamp(1.0, cfg.max_step_sleep_ms.max(1) as f64) as u64;
-            std::thread::sleep(Duration::from_millis(sleep_ms));
-        }
     }
 
     pointer.move_to(target_x, target_y)

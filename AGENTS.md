@@ -355,7 +355,7 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
     ],
     "disabledActions": ["doubleLeft", "ctrlLeft", "cmdLeft", "shiftLeft"],
     "smoothMove": true,
-    "moveDurationMs": 120,
+    "moveDurationMs": 220,
     "moveStepMs": 8,
     "pressDurationMs": 24,
     "landingRadiusPx": 1,
@@ -537,6 +537,8 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 - 设置页启动行为配置完成（通用设置新增“启动时打开设置页”复选框；默认开启；关闭后改为静默到托盘）
 - 开机自启动配置完成（`app.launchOnLogin.enabled` 默认关闭；启用后登录系统时静默常驻托盘，并通过 `tauri-plugin-autostart` 同步系统登录项）
 - Settings 气泡点击 playground 完成（纯前端本地练习；复用 Core Engine 与最近一次成功应用的配置；支持命中/撤销/直达/统计）
+- 登录自启平滑移动偏慢修复（`move_mouse_to_target` 改用 `Instant` + 忙等 pacing，不再依赖被后台定时器合并放大的 `thread::sleep`；详见 9.1）
+- 快速连按激活热键死锁修复（热键注册/注销改为主线程投递执行，新增 `overlay_starting` 防重入；详见 9.2）
 
 ---
 
@@ -548,3 +550,41 @@ Clickey 是一个“键盘驱动的分层网格定位”工具：热键激活全
 2. **可执行**：新人能按 README 跑起当前 Tauri 项目；智能体能按 AGENT 找到下一步。
 3. **边界清晰**：Core/Native/UI 的职责没有混写。
 4. **可回滚**：改动集中、容易 review；不要一次把仓库“重构式大改”。
+
+---
+
+## 9. 已知问题排查记录（macOS）
+
+> 本节只记录**现象与实测结论**，不含个人/本机标识信息。修复落地后把对应条目移动到第 7.2 节 Done 并更新本节状态。
+
+### 9.1 登录自启后平滑移动偏慢（状态：已修复）
+
+- **现象**：macOS 通过登录项（LaunchAgent）自启的进程，Overlay 完成选择后光标平滑移动到落点的过程明显偏慢；手动重启应用（Finder / `open` 启动）后恢复正常。配置未变，仅启动方式不同。
+- **对照实测**（同一机器、同一配置、相同按键序列与网格路径）：
+
+  | 启动方式 | 进程优先级 | 移动步数 | 移动总耗时 | 平均每步间隔 |
+  | --- | --- | --- | --- | --- |
+  | 手动启动 | 前台优先级（实测 PRI 约 46） | 46 步 | 约 237 ms | 约 5.2 ms |
+  | 登录自启 | 后台优先级（实测 PRI 约 20） | 31 步 | 约 867 ms | 约 28.0 ms |
+
+  自启后约慢 **3.7 倍**。
+- **辅助实验**（纯 `sleep(8ms)` × 200，理想 1600 ms）：前台进程约 1964 ms（约 9.8 ms/次）；launchd 后台进程约 5400–5800 ms（约 27–29 ms/次）。把前台进程 `nice` 调到 19 后仍约 9.7 ms/次，排除 nice 因素。
+- **根因**：macOS 对 launchd 启动的登录项进程施加后台调度/定时器合并，短 `thread::sleep` 被向上取整到约 28–30 ms。平滑移动循环按步制 pacing，每步一次短 sleep，误差被步数放大。手动启动的进程获得前台调度角色，sleep 精度正常。
+- **代码位置**：`src-tauri/src/lib.rs` → `move_mouse_to_target()` 的 `for step in 1..=steps` 循环及其中的 `std::thread::sleep(...)`。
+- **修复方案（已落地）**：`move_mouse_to_target()` 改为 `Instant` + 忙等 pacing——沿用 `step_randomness` / `step_distance_boost` 等参数计算每步的“计划时间点”，按总预算 `move_duration_ms` 缩放后，用 `started.elapsed()` 忙等到点再投递每一步，彻底不调用 `thread::sleep`。后台 launchd 进程里忙等实测误差为 0（目标即实际），不再受定时器合并影响；代价是动画期间（默认 220 ms，受配置上限约束）占用一个核心。
+- **无效方案记录**：把 sleep 合并成少量较长 sleep（如 3×40 ms）仍慢约 2.9 倍——后台进程的 sleep 存在固定额外开销，次数越少越好，但无法消除。`core-graphics` 未封装 `CGEventSetTimestamp`，故未采用时间戳方案。
+- **默认值调整**：原实现即使在手动启动（正常）时也因 sleep 开销达到约 237 ms，约为配置目标 120 ms 的 2 倍。修复后严格按配置执行，为保持原手感，把默认 `moveDurationMs` 从 120 上调到 **220**（同步 `default-config.json`、Rust 默认值、前端测试 fixture 与本文件默认配置示例）。
+- **修复后实测**：默认 120 ms 时登录自启（PRI 20）约 254.9 ms（含按键模拟与采样启动开销），与修复前手动启动的 236.9 ms 同量级；修复前自启为 866.5 ms。
+
+### 9.2 快速连按激活热键导致 Overlay 卡死（状态：已修复，次要）
+
+- **现象**：极短时间连续两次按下激活热键时，偶发遮罩不出现且应用短暂无响应；再次按键无反应，需等待或重启。
+- **真正的根因**：`tauri_plugin_global_shortcut` 的 `register_multiple_internal` **持有插件自身的 `shortcuts` Mutex 时**调用 `run_main_thread!` 投递注册并等待主线程；而插件的热键事件回调入口同样要先锁这把 `shortcuts` Mutex 才能调用业务 handler。当后台线程正在注册、主线程又收到下一次热键事件时，两边互等死锁。原先把 `overlay_lifecycle` 锁移出注册调用**不足以**解除该死锁（锁在插件内部）。
+- **关键事实**：Tauri 的 `run_on_main_thread` 在**主线程**调用时直接同步执行、不排队；在**后台线程**调用时异步投递、不等待。
+- **修复方案（已落地）**：
+  1. `trigger_overlay()` / `request_hide_overlay()` 不再从后台线程调用热键注册/注销 API；后台线程只通过 `app.run_on_main_thread` 投递闭包，由主线程在热键回调返回后执行注册/注销与窗口显示。
+  2. 新增 `AppState.overlay_starting: AtomicBool`，启动中忽略重复激活；所有失败/取消路径清除该标志。
+  3. `overlay_session_is_current()` 的 generation 校验仍保留，用于丢弃过期会话。
+- **验证**：快速连按两次激活热键，日志完整走完 `shown generation=N` → `activation cancels active overlay` → `hidden generation=N+1`，无卡死。
+
+> 排查期间临时给 LaunchAgent 增加过日志重定向，并用辅助功能模拟按键、采样光标与线程栈；相关临时配置、脚本与采样文件均已还原/清理。重新构建会改变 adhoc 签名的 cdhash，macOS 辅助功能授权需重新勾选，本次验证已重新授权；后续若要避免每次重打包都重新授权，可考虑把签名 requirement 固定为 identifier 而非 cdhash。
