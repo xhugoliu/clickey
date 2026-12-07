@@ -49,6 +49,32 @@
     })();
   });
 
+  async function attemptCheck() {
+    if (isLinux) {
+      const result = await invoke<LinuxUpdateInfo | null>(
+        "check_release_update",
+      );
+      if (result) {
+        latestVersion = result.latestVersion;
+        releaseUrl = result.releaseUrl;
+        phase = "available";
+      } else {
+        phase = "upToDate";
+      }
+      return;
+    }
+
+    const update = await check();
+    if (!update) {
+      phase = "upToDate";
+      return;
+    }
+    pendingUpdate = update;
+    latestVersion = update.version;
+    releaseUrl = `https://github.com/xhugoliu/clickey/releases/tag/v${update.version}`;
+    phase = "available";
+  }
+
   async function checkForUpdates() {
     if (!canCheck) {
       return;
@@ -59,32 +85,16 @@
     pendingUpdate = null;
 
     try {
-      if (isLinux) {
-        const result = await invoke<LinuxUpdateInfo | null>(
-          "check_release_update",
-        );
-        if (result) {
-          latestVersion = result.latestVersion;
-          releaseUrl = result.releaseUrl;
-          phase = "available";
-        } else {
-          phase = "upToDate";
-        }
-        return;
-      }
-
-      const update = await check();
-      if (!update) {
-        phase = "upToDate";
-        return;
-      }
-      pendingUpdate = update;
-      latestVersion = update.version;
-      releaseUrl = `https://github.com/xhugoliu/clickey/releases/tag/v${update.version}`;
-      phase = "available";
+      await attemptCheck();
     } catch {
-      errorPhase = "check";
-      phase = "error";
+      // 网络抖动很常见，自动重试一次再提示失败。
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      try {
+        await attemptCheck();
+      } catch {
+        errorPhase = "check";
+        phase = "error";
+      }
     }
   }
 

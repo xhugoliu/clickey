@@ -1,6 +1,6 @@
 [package]
 name = "clickey"
-version = "1.0.9"
+version = "1.0.10"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -29,12 +29,15 @@ sys-locale = "0.3"
 [target.'cfg(target_os = "linux")'.dependencies]
 gio = "0.18"
 keyboard-types = "0.7"
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tauri-plugin-single-instance = "=2.4.0"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 enigo = "0.1"
+# tauri-plugin-updater 2.10 没有暴露 system-proxy 开关；这里通过 Cargo 特性统一
+# 给它内部的 reqwest 启用系统代理，避免升级整套 Tauri。
+reqwest = { version = "0.13", default-features = false, features = ["system-proxy"] }
 tauri-plugin-global-shortcut = "2.3.1"
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]

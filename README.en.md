@@ -49,6 +49,7 @@ The General page in Settings shows the current version and provides a "Check for
 
 - macOS and Windows: a new version can be downloaded and installed in place, then the app restarts.
 - Linux: Clickey only reports the new version and opens the release page; install the archive manually.
+- A failed update check is retried once automatically, and macOS / Windows follow the system proxy settings.
 - macOS builds are ad-hoc signed, so a system may ask you to re-enable Accessibility after an update. If the activation hotkey still does not work, check Input Monitoring as well.
 - Windows uses an MSI installer, so the update may show a UAC elevation prompt.
 
