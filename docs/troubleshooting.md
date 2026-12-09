@@ -45,3 +45,15 @@
 
 - **根因**：Tauri monitor 返回物理像素坐标，而 Enigo / CGEvent 鼠标接口在 macOS 上使用按 `scale_factor` 缩放后的 mouse-space 坐标；非原生缩放的外接屏直接传物理像素会产生偏移。
 - **约定**：保持 Core Engine 与 Overlay 继续使用 Tauri monitor 物理像素坐标，在 Native 层执行点击/移动前，按命中的显示器 `scale_factor` 转换坐标系。
+
+---
+
+## 4. Linux GNOME Wayland 聚焦输入框时网格按键落入输入框（已修复，v1.0.11）
+
+- **现象**：在 GNOME Wayland 会话中聚焦输入框且输入法（如 IBus 中文输入法）处于激活态时，唤出遮罩后输入网格字符无法触发定位，字符/拼音直接进入输入框；切到纯英文键盘布局后定位恢复正常。
+- **根因**：
+  - 旧实现在 Overlay 会话期通过 `global.display.grab_accelerator()` 注册无修饰单键，同时 Overlay actor 保持无焦点，原应用输入框的 Wayland `text-input`（`MetaWaylandTextInput`）维持聚焦态。
+  - Mutter 的 `meta_display_handle_event()` 在处理按键时，先于 `meta_keybindings_process_event()` 调用 `clutter_input_focus_filter_event()`，将事件异步送往 GNOME Shell `InputMethod` / IBus。当 IBus 引擎消费了该按键时，字符直接提交到输入框，按键不再回流到 keybinding 匹配阶段。
+- **修复方案**（`linux/gnome-shell/clickey@xhugoliu/extension.js`、`src-tauri/src/lib.rs`）：
+  1. 非激活态仍保留 `grab_accelerator` 监听激活键；进入 Overlay 会话后改为轻量级隐藏 actor 配合 `Main.pushModal(..., { actionMode: Shell.ActionMode.NONE })`，通过 `key-press-event` / `key-release-event` 模态捕获并消费所有按键（忽略 CapsLock / NumLock 修饰位，并支持再次按激活键取消与微调键自动重复）。
+  2. 因 `Main.pushModal` 会通过 `global.stage.grab()` 同时接管指针，Rust 后端在执行点击或拖动终点动作前先调用 `HideOverlay` 触发 `Main.popModal()` 并等待 `WAYLAND_POINTER_SETTLE_MS`，让 Mutter 恢复焦点后再下发合成指针事件。

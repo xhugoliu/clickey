@@ -62,7 +62,7 @@ Clickey 在三大桌面平台上共享同一套 Core Engine 与 UI，但 Native 
 - 扩展源码位于 [`linux/gnome-shell/clickey@xhugoliu/`](../linux/gnome-shell/clickey@xhugoliu/)（`extension.js`、`overlay.js`、`panel.js`、`pointer.js`、`metadata.json`）。
 - 后端桥接位于 [`src-tauri/src/gnome_shell.rs`](../src-tauri/src/gnome_shell.rs)（Bus 名 `io.github.xhugoliu.Clickey.Shell`，对象路径 `/io/github/xhugoliu/Clickey/Shell`）、[`src-tauri/src/linux_shortcut.rs`](../src-tauri/src/linux_shortcut.rs) 与 [`src-tauri/src/pointer.rs`](../src-tauri/src/pointer.rs)。
 - **客户端校验**：扩展验证会话 D-Bus 调用方对应当前用户安装的 Clickey 可执行文件，因此调试全局热键和鼠标动作需走安装入口。
-- **仅会话期抓键**：Overlay 按键只在会话活跃期间由扩展抓取，非激活态不拦截普通按键。
+- **仅会话期模态抓键**：非激活态仅由 `grab_accelerator` 监听全局激活键；Overlay 会话期间改由扩展以 `Main.pushModal` 模态接管键盘事件并消费所有按键（避免聚焦输入框时被 Wayland `text-input` / IBus 输入法抢先拦截）。执行点击或拖动前，后端先调用 `HideOverlay` 退出模态并释放 stage grab，确保虚拟指针事件准确落到目标窗口。
 - **Mutter 合成约束**：GNOME Overlay actor 存在期间暂停 Mutter 的直接扫描输出（direct scanout），确保全屏窗口或隐藏顶栏场景下遮罩仍参与合成；连续更新网格复用同一 actor，销毁 actor 时释放合成请求。
 - **坐标缩放**：Tao 会将 GTK monitor 逻辑坐标乘以 buffer scale；`pointer.rs` 在 mixed-scale 场景下始终按选定显示器的 `scale` 换算指针坐标。
 

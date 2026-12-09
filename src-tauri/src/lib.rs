@@ -1448,8 +1448,11 @@ fn native_click(
         return handle_drag_click(&app, state.inner(), &payload);
     }
 
-    perform_click(&app, &payload)?;
+    #[cfg(target_os = "linux")]
+    release_linux_overlay_for_pointer_action(&app, state.inner())?;
+    let click_result = perform_click(&app, &payload);
     hide_overlay(&app, state.inner());
+    click_result?;
 
     Ok(NativeClickResult {
         continue_overlay: false,
@@ -2658,6 +2661,24 @@ fn restart_drag_session(app: &AppHandle, state: &AppState) -> Result<(), String>
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn release_linux_overlay_for_pointer_action(
+    app: &AppHandle,
+    state: &AppState,
+) -> Result<(), String> {
+    {
+        let mut presentation = state
+            .overlay_presentation
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        presentation.viewport = None;
+    }
+    gnome_shell::call(app, "HideOverlay", None)?;
+    // Give Mutter a frame to restore pointer/keyboard focus after Main.popModal().
+    std::thread::sleep(Duration::from_millis(WAYLAND_POINTER_SETTLE_MS));
+    Ok(())
+}
+
 fn handle_drag_click(
     app: &AppHandle,
     state: &AppState,
@@ -2679,8 +2700,11 @@ fn handle_drag_click(
             "[drag] complete start=({}, {}) end=({}, {})",
             session.start_point.x, session.start_point.y, end_point.x, end_point.y
         );
-        perform_drag(app, &session, &end_point)?;
+        #[cfg(target_os = "linux")]
+        release_linux_overlay_for_pointer_action(app, state)?;
+        let drag_result = perform_drag(app, &session, &end_point);
         hide_overlay(app, state);
+        drag_result?;
         return Ok(NativeClickResult {
             continue_overlay: false,
         });
@@ -2868,6 +2892,8 @@ fn move_mouse_to_target(
     let dy = target_y - start_y;
 
     if dx == 0 && dy == 0 {
+        #[cfg(target_os = "linux")]
+        pointer.move_to(target_x, target_y)?;
         return Ok(());
     }
 
