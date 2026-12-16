@@ -57,6 +57,16 @@ In-app updates use a `latest.json` file on GitHub Releases and need no extra ser
 
 ## 🛠️ Run and Build
 
+### macOS (Homebrew Cask, Apple Silicon)
+
+```bash
+brew tap xhugoliu/tap
+brew trust xhugoliu/tap
+brew install --cask --no-quarantine xhugoliu/tap/clickey
+```
+
+You can also download `Clickey_<version>_aarch64.dmg` directly from [GitHub Releases](https://github.com/xhugoliu/clickey/releases).
+
 ### Run from Source
 
 1. Install Node.js, Rust, and the system dependencies required by Tauri v2.

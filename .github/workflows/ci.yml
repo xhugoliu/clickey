@@ -38,6 +38,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/release.py plan
+      - name: Validate Homebrew Cask template
+        run: |
+          python3 .github/scripts/release.py render-cask \
+            --version "${{ steps.version.outputs.version }}" \
+            --repo "${{ github.repository }}" \
+            --sha256 "0000000000000000000000000000000000000000000000000000000000000000" \
+            --output "$RUNNER_TEMP/clickey.rb"
+          if command -v ruby >/dev/null 2>&1; then
+            ruby -c "$RUNNER_TEMP/clickey.rb"
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -179,6 +189,10 @@ jobs:
       queue: max
     permissions:
       contents: write
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+      version: ${{ steps.release.outputs.version }}
+      dmg_sha256: ${{ steps.release.outputs.dmg_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -189,7 +203,75 @@ jobs:
           merge-multiple: true
           path: release-assets
       - name: Verify installers and publish
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           UPDATER_ENABLED: ${{ needs.check.outputs.updater }}
         run: python3 .github/scripts/release.py publish
+
+  homebrew_cask:
+    name: Update Homebrew Cask (optional tap)
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check Homebrew Tap configuration
+        id: check
+        env:
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TAP_REPO" && -n "$TAP_TOKEN" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Homebrew tap auto-publish enabled for $TAP_REPO."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Homebrew Cask Auto-Publish Skipped (Not Configured Yet)"
+              echo ""
+              echo "Configure repository variable \`HOMEBREW_TAP_REPO\` (e.g. \`xhugoliu/homebrew-tap\`) and secret \`HOMEBREW_TAP_TOKEN\` to enable automatic updates."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipping Homebrew Cask update (HOMEBREW_TAP_REPO / HOMEBREW_TAP_TOKEN not configured)."
+          fi
+      - name: Checkout Clickey scripts
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: clickey
+          persist-credentials: false
+      - name: Checkout Homebrew Tap repository
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.HOMEBREW_TAP_REPO }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Render and push Casks/clickey.rb
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+          DMG_SHA256: ${{ needs.publish.outputs.dmg_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 clickey/.github/scripts/release.py render-cask \
+            --version "$VERSION" \
+            --repo "${{ github.repository }}" \
+            --sha256 "$DMG_SHA256" \
+            --output "tap/Casks/clickey.rb"
+          if command -v ruby >/dev/null 2>&1; then
+            ruby -c tap/Casks/clickey.rb
+          fi
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- Casks/clickey.rb && [[ -z "$(git ls-files --others --exclude-standard Casks/clickey.rb)" ]]; then
+            echo "Casks/clickey.rb is already up to date."
+            exit 0
+          fi
+          git add Casks/clickey.rb
+          git commit -m "clickey ${VERSION}"
+          git push

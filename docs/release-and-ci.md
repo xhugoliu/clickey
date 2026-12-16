@@ -40,7 +40,9 @@
    - 执行 `npm run tauri:build -- --no-bundle -- --locked` 与 `bash scripts/package-linux.sh "$VERSION"`，产出 `Clickey_<版本>_linux_x64.tar.gz`。
 4. **`publish`**
    - 校验全部资产存在且非空；若启用 updater，按 `.sig` 生成 `latest.json`。
-   - 上传全部资产到 draft release，**逐一比对 GitHub 返回的 SHA-256 摘要**，全部通过后再将 Release 设为正式发布并标记 `--latest`。
+   - 上传全部资产到 draft release，**逐一比对 GitHub 返回的 SHA-256 摘要**，全部通过后再将 Release 设为正式发布并标记 `--latest`，并输出 `published`、`version` 与 macOS DMG 的 `dmg_sha256`。
+5. **`homebrew_cask`（可选，仅在正式发布后执行）**
+   - 当仓库变量 `HOMEBREW_TAP_REPO`（如 `xhugoliu/homebrew-tap`）与 Secret `HOMEBREW_TAP_TOKEN` 均已配置时，通过 `python3 .github/scripts/release.py render-cask` 渲染并推送 `Casks/clickey.rb` 到 Tap 仓库；未配置时优雅跳过，不阻断发布。
 
 ---
 

@@ -177,8 +177,9 @@ def publish(version):
         print(f"Skipping {tag}: this version or a newer stable version is published.")
         return
 
+    dmg_asset = ROOT / "release-assets" / f"Clickey_{version}_aarch64.dmg"
     assets = [
-        ROOT / "release-assets" / f"Clickey_{version}_aarch64.dmg",
+        dmg_asset,
         ROOT / "release-assets" / f"Clickey_{version}_x64.msi",
         ROOT / "release-assets" / f"Clickey_{version}_linux_x64.tar.gz",
     ]
@@ -215,9 +216,89 @@ def publish(version):
     verify_uploads(tag, assets)
     print(gh("release", "edit", tag, "--draft=false", "--latest"))
 
+    with dmg_asset.open("rb") as file:
+        dmg_sha256 = hashlib.file_digest(file, "sha256").hexdigest()
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if github_output:
+        with Path(github_output).open("a", encoding="utf-8") as output:
+            output.write(
+                f"published=true\nversion={version}\ndmg_sha256={dmg_sha256}\n"
+            )
+
+
+def render_cask(version, repo, sha256, output_path=None):
+    if version_parts(version) is None:
+        raise SystemExit(f"Invalid version for Homebrew Cask: {version!r}")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", sha256):
+        raise SystemExit(f"Invalid SHA-256 digest: {sha256!r}")
+    owner = repo.split("/", 1)[0]
+    content = f"""cask "clickey" do
+  version "{version}"
+  sha256 "{sha256.lower()}"
+
+  url "https://github.com/{repo}/releases/download/v#{{version}}/Clickey_#{{version}}_aarch64.dmg"
+  name "Clickey"
+  desc "Keyboard-driven cursor control"
+  homepage "https://github.com/{repo}"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  auto_updates true
+  depends_on arch: :arm64
+  depends_on :macos
+
+  app "Clickey.app"
+
+  zap trash: [
+    "~/Library/Application Support/com.xhugoliu.clickey",
+    "~/Library/Caches/com.xhugoliu.clickey",
+    "~/Library/Logs/com.xhugoliu.clickey",
+    "~/Library/Preferences/com.xhugoliu.clickey.plist",
+    "~/Library/WebKit/com.xhugoliu.clickey",
+  ]
+
+  caveats <<~EOS
+    Grant Accessibility permission in:
+      System Settings -> Privacy & Security -> Accessibility -> Clickey
+
+    This release is ad-hoc signed (not Apple-notarized). If macOS Gatekeeper blocks launch:
+      xattr -dr com.apple.quarantine /Applications/Clickey.app
+    Or install with:
+      brew install --cask --no-quarantine {owner}/tap/clickey
+  EOS
+end
+"""
+    if output_path:
+        dest = Path(output_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(content, encoding="utf-8")
+    else:
+        print(content, end="")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Validate and publish a Clickey release.")
-    parser.add_argument("command", choices=("plan", "publish"))
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers.add_parser("plan")
+    subparsers.add_parser("publish")
+    cask_parser = subparsers.add_parser("render-cask")
+    cask_parser.add_argument("--version", default=None)
+    cask_parser.add_argument("--repo", default="xhugoliu/clickey")
+    cask_parser.add_argument("--sha256", required=True)
+    cask_parser.add_argument("--output", default=None)
+
     args = parser.parse_args()
-    {"plan": plan, "publish": publish}[args.command](project_version())
+    if args.command == "plan":
+        plan(project_version())
+    elif args.command == "publish":
+        publish(project_version())
+    elif args.command == "render-cask":
+        render_cask(
+            args.version or project_version(),
+            args.repo,
+            args.sha256,
+            args.output,
+        )

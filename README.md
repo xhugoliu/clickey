@@ -57,6 +57,16 @@ Settings 的通用页提供“检查更新”入口，并显示当前版本。
 
 ## 🛠️ 运行与构建
 
+### macOS（Homebrew Cask，Apple Silicon）
+
+```bash
+brew tap xhugoliu/tap
+brew trust xhugoliu/tap
+brew install --cask --no-quarantine xhugoliu/tap/clickey
+```
+
+也可以直接从 [GitHub Releases](https://github.com/xhugoliu/clickey/releases) 下载 `Clickey_<版本>_aarch64.dmg` 手动安装。
+
 ### 从源码运行
 
 1. 安装 Node.js、Rust，以及 Tauri v2 对应的系统依赖。
