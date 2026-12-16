@@ -97,11 +97,16 @@ The Linux build targets GNOME 51 Wayland, where the Shell extension renders the 
 
 ### Automated GitHub Releases
 
-Bump the version consistently across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` (for example from `1.0.4` to `1.0.5`), then push or merge to `main`.
+Bump the version consistently across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` (for example from `1.0.11` to `1.0.12`), push or merge to `main`, and push the matching semantic version tag to trigger the **Release** workflow:
 
-When the version is newer than the latest published stable release, GitHub Actions tests and builds the Apple Silicon macOS DMG, Windows x64 MSI, and Fedora 45 / GNOME 51 Wayland Linux x64 archive. After all assets are uploaded and verified by SHA-256, it creates the version tag from that commit and publishes the GitHub Release.
+```bash
+git tag v1.0.12
+git push origin v1.0.12
+```
 
-Regular pushes and PRs run version consistency and frontend checks. You can trigger **Clickey CI and Release** manually to verify three-platform packaging, or use **Re-run failed jobs** to retry a failed release.
+GitHub Actions verifies that the tag matches all five version files, tests and builds the Apple Silicon macOS DMG, Windows x64 MSI, and Fedora 45 / GNOME 51 Wayland Linux x64 archive, verifies every uploaded asset by SHA-256, publishes the GitHub Release, and updates the Homebrew Cask.
+
+Regular pushes and PRs run the lightweight **CI** workflow (version sync, frontend, and formatting checks). You can trigger **Release** manually via `workflow_dispatch` for a three-platform dry-run build, or use **Re-run failed jobs** to retry a failed release.
 
 ### Common Checks
 

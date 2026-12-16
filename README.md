@@ -97,11 +97,16 @@ Linux 桌面版面向 GNOME 51 Wayland，由 Shell 扩展显示遮罩并执行�
 
 ### GitHub 自动发布
 
-在 `package.json`、`package-lock.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 和 `src-tauri/tauri.conf.json` 中同步提升版本号，例如从 `1.0.4` 升到 `1.0.5`，再推送或合并到 `main`。
+在 `package.json`、`package-lock.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 和 `src-tauri/tauri.conf.json` 中同步提升版本号（例如从 `1.0.11` 升到 `1.0.12`），提交并推送到 `main`，然后推送对应语义化标签触发 **Release** 工作流：
 
-版本高于已发布的正式版本时，GitHub Actions 会测试并构建 Apple Silicon macOS DMG、Windows x64 MSI 和 Fedora 45 / GNOME 51 Wayland Linux x64 安装归档。三个安装包上传并通过 SHA-256 校验后，自动从该提交创建版本标签并发布 GitHub Release。
+```bash
+git tag v1.0.12
+git push origin v1.0.12
+```
 
-普通提交和 PR 会运行版本一致性与前端检查。可在 Actions 的 **Clickey CI and Release** 页面手动验证三平台打包，或用 **Re-run failed jobs** 重试失败的发布。
+GitHub Actions 会强校验标签与 5 个版本文件一致，测试并构建 Apple Silicon macOS DMG、Windows x64 MSI 和 Fedora 45 / GNOME 51 Wayland Linux x64 安装归档；全部安装包上传并通过 SHA-256 校验后自动发布 GitHub Release 并更新 Homebrew Cask。
+
+普通提交和 PR 仅运行 **CI** 工作流（版本一致性与前端/格式检查）。可在 Actions 的 **Release** 页面通过 `workflow_dispatch` 手动演练三平台打包，或用 **Re-run failed jobs** 重试失败的发布。
 
 ### 常用检查命令
 

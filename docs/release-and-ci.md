@@ -16,32 +16,31 @@
 
 发布判定规则（`release.py plan`）：
 
-- PR 与非新版本的 `main` 推送：仅运行 `check` 任务（版本校验 + 前端检查 + `cargo fmt --check`）。
-- 推送到 `main` 且版本号**严格高于**已有正式 GitHub Release 版本（且不存在同名 tag）：自动触发三平台构建并发布正式 Release。
-- 手动 `workflow_dispatch`：仅验证三平台构建打包，**不发布** Release。
+- PR 与 `main` 推送（`.github/workflows/ci.yml`）：仅运行 `check` 任务（5 文件版本一致性 + Homebrew Cask 模板校验 + 前端检查 + `cargo fmt --check`），**不会自动发版**。
+- 推送语义化标签 `vX.Y.Z`（`.github/workflows/release.yml`）：校验标签必须与 5 个版本文件完全一致，一致后触发三平台构建并发布正式 GitHub Release（`git tag vX.Y.Z && git push origin vX.Y.Z`）。
+- 手动 `workflow_dispatch`（`Release` 工作流）：默认仅演练三平台构建打包（`publish_release: false`），勾选 `publish_release: true` 时也可发布。
 - 若发布中途失败，可在 GitHub Actions 中直接重跑原工作流（`release.py publish` 会复用同 commit 的 bot draft 并以 `--clobber` 覆盖上传）。
 
 ---
 
-## 2. CI 流水线（`.github/workflows/ci.yml`）
+## 2. CI / Release 流水线（`.github/workflows/ci.yml` & `release.yml`）
 
-1. **`check`（`ubuntu-24.04`，Node 22）**
-   - 检测是否存在 `TAURI_SIGNING_PRIVATE_KEY` Secret（决定是否开启 updater 产物）。
-   - 运行 `python3 .github/scripts/release.py plan`。
-   - 依次执行：`npm run check`、`npm run lint`、`npm test`、`npm run format:rust:check`。
-2. **`build`（macOS Apple Silicon `macos-15` + Windows `windows-2025`）**
+1. **`check`（`ci.yml` 与 `release.yml` 首阶段，`ubuntu-24.04`，Node 22）**
+   - `ci.yml` 运行 `python3 .github/scripts/release.py check-version`；`release.yml` 检测 `TAURI_SIGNING_PRIVATE_KEY` Secret 并运行 `python3 .github/scripts/release.py plan` 强校验标签与版本同步。
+   - 校验 `render-cask` 生成的 Ruby 语法，并依次执行：`npm run check`、`npm run lint`、`npm test`、`npm run format:rust:check`。
+2. **`build`（`release.yml`，macOS Apple Silicon `macos-15` + Windows `windows-2025`）**
    - 运行 `cargo test --release --locked --manifest-path src-tauri/Cargo.toml`。
    - 构建安装包：
      - macOS 必须同时构建 `--bundles dmg,app`（缺 `app` 不会产出 `.app.tar.gz` 更新包）。
      - Windows 构建 `--bundles msi`。
    - 仅当检测到签名密钥时，通过 `--config '{"bundle":{"createUpdaterArtifacts":true}}'` 临时开启更新产物与 `.sig` 生成（`tauri.conf.json` 默认保持关闭，以免本地开发强制要求私钥）。
-3. **`build_linux`（`quay.io/fedora/fedora:45` 容器）**
+3. **`build_linux`（`release.yml`，`quay.io/fedora/fedora:45` 容器）**
    - 安装 Fedora 45 构建依赖后运行 `cargo test --release --locked`。
    - 执行 `npm run tauri:build -- --no-bundle -- --locked` 与 `bash scripts/package-linux.sh "$VERSION"`，产出 `Clickey_<版本>_linux_x64.tar.gz`。
-4. **`publish`**
+4. **`publish`（`release.yml`）**
    - 校验全部资产存在且非空；若启用 updater，按 `.sig` 生成 `latest.json`。
    - 上传全部资产到 draft release，**逐一比对 GitHub 返回的 SHA-256 摘要**，全部通过后再将 Release 设为正式发布并标记 `--latest`，并输出 `published`、`version` 与 macOS DMG 的 `dmg_sha256`。
-5. **`homebrew_cask`（可选，仅在正式发布后执行）**
+5. **`homebrew_cask`（`release.yml`，可选，仅在正式发布后执行）**
    - 当仓库变量 `HOMEBREW_TAP_REPO`（如 `xhugoliu/homebrew-tap`）与 Secret `HOMEBREW_TAP_TOKEN` 均已配置时，通过 `python3 .github/scripts/release.py render-cask` 渲染并推送 `Casks/clickey.rb` 到 Tap 仓库；未配置时优雅跳过，不阻断发布。
 
 ---

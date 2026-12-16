@@ -68,7 +68,7 @@ src-tauri/
                                #         热键主线程投递、平滑移动（Instant pacing）、多屏与拖动执行
 linux/gnome-shell/clickey@xhugoliu/  # GNOME 51 Wayland Shell 扩展（extension/overlay/panel/pointer）
 scripts/                       # tauri-build.mjs（macOS 证书探测）、install-gnome.sh、package-linux.sh
-.github/                       # workflows/ci.yml 与 scripts/release.py（版本校验与发布编排）
+.github/                       # workflows/{ci,release}.yml 与 scripts/release.py（版本校验与 Tag 发布编排）
 ```
 
 ---

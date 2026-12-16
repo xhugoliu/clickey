@@ -63,6 +63,15 @@ def project_version():
     return version
 
 
+def write_github_output(values):
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if not github_output:
+        return
+    with Path(github_output).open("a", encoding="utf-8") as output:
+        for key, value in values.items():
+            output.write(f"{key}={value}\n")
+
+
 def gh(*args):
     return subprocess.run(
         ["gh", *args], cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE
@@ -77,32 +86,66 @@ def github_releases():
     return [release for page in pages for release in page]
 
 
-def should_publish(version, releases):
-    candidate = version_parts(version)
-    for release in releases:
-        if release["draft"]:
-            continue
-        tag = release["tag_name"]
-        if tag == f"v{version}":
-            return False
-        published = version_parts(tag.removeprefix("v"))
-        if not release["prerelease"] and published is not None and published >= candidate:
-            return False
-    return True
-
-
-def is_main_push():
-    return (
-        os.environ["GITHUB_EVENT_NAME"] == "push"
-        and os.environ["GITHUB_REF"] == "refs/heads/main"
+def is_published_release(tag, releases):
+    return any(
+        not release["draft"] and release["tag_name"] == tag for release in releases
     )
 
 
+def resolve_release_trigger(version):
+    event = os.environ.get("GITHUB_EVENT_NAME", "")
+    ref = os.environ.get("GITHUB_REF", "")
+    expected_tag = f"v{version}"
+
+    if event == "push" and ref.startswith("refs/tags/"):
+        tag = ref.removeprefix("refs/tags/")
+        if not tag.startswith("v") or version_parts(tag.removeprefix("v")) is None:
+            raise SystemExit(
+                f"Tag {tag!r} must match stable semantic version format vX.Y.Z."
+            )
+        if tag != expected_tag:
+            raise SystemExit(
+                f"Tag {tag} does not match project version {version} (expected {expected_tag}).\n"
+                "Sync the 5 version files before tagging."
+            )
+        return tag, True
+
+    if event == "workflow_dispatch":
+        input_tag = os.environ.get("INPUT_TAG", "").strip()
+        tag = input_tag or expected_tag
+        if tag != expected_tag:
+            raise SystemExit(
+                f"Requested tag {tag} does not match project version {version} (expected {expected_tag})."
+            )
+        publish_flag = (
+            os.environ.get("INPUT_PUBLISH", "false").strip().lower() == "true"
+        )
+        return tag, publish_flag
+
+    raise SystemExit(
+        f"Release workflow must be triggered by a vX.Y.Z tag push or workflow_dispatch (got event={event!r}, ref={ref!r})."
+    )
+
+
+def check_version(version):
+    write_github_output({"version": version})
+    print(f"Clickey version OK: {version}")
+
+
 def plan(version):
-    release_needed = is_main_push() and should_publish(version, github_releases())
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-        output.write(f"version={version}\npublish={str(release_needed).lower()}\n")
-    print(f"Clickey {version}: {'release needed' if release_needed else 'CI only'}")
+    tag, publish_flag = resolve_release_trigger(version)
+    if publish_flag and is_published_release(tag, github_releases()):
+        print(f"Clickey {tag}: release already published; publish step will skip.")
+    else:
+        mode = "publish release" if publish_flag else "dry-run build only"
+        print(f"Clickey {tag}: {mode}")
+    write_github_output(
+        {
+            "tag": tag,
+            "version": version,
+            "publish": str(publish_flag).lower(),
+        }
+    )
 
 
 def verify_tag(tag, commit):
@@ -169,12 +212,14 @@ def write_latest_json(version, tag, repo):
 
 
 def publish(version):
-    if not is_main_push():
-        raise SystemExit("Publishing requires a push to main.")
+    tag, publish_flag = resolve_release_trigger(version)
+    if not publish_flag:
+        print(f"Skipping {tag}: publish_release is false (dry-run).")
+        return
+
     releases = github_releases()
-    tag = f"v{version}"
-    if not should_publish(version, releases):
-        print(f"Skipping {tag}: this version or a newer stable version is published.")
+    if is_published_release(tag, releases):
+        print(f"Skipping {tag}: already published.")
         return
 
     dmg_asset = ROOT / "release-assets" / f"Clickey_{version}_aarch64.dmg"
@@ -218,12 +263,13 @@ def publish(version):
 
     with dmg_asset.open("rb") as file:
         dmg_sha256 = hashlib.file_digest(file, "sha256").hexdigest()
-    github_output = os.environ.get("GITHUB_OUTPUT")
-    if github_output:
-        with Path(github_output).open("a", encoding="utf-8") as output:
-            output.write(
-                f"published=true\nversion={version}\ndmg_sha256={dmg_sha256}\n"
-            )
+    write_github_output(
+        {
+            "published": "true",
+            "version": version,
+            "dmg_sha256": dmg_sha256,
+        }
+    )
 
 
 def render_cask(version, repo, sha256, output_path=None):
@@ -282,6 +328,7 @@ end
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Validate and publish a Clickey release.")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers.add_parser("check-version")
     subparsers.add_parser("plan")
     subparsers.add_parser("publish")
     cask_parser = subparsers.add_parser("render-cask")
@@ -291,7 +338,9 @@ if __name__ == "__main__":
     cask_parser.add_argument("--output", default=None)
 
     args = parser.parse_args()
-    if args.command == "plan":
+    if args.command == "check-version":
+        check_version(project_version())
+    elif args.command == "plan":
         plan(project_version())
     elif args.command == "publish":
         publish(project_version())

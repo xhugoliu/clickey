@@ -1,0 +1,290 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build (defaults to v<version> from package.json)'
+        required: false
+        type: string
+      publish_release:
+        description: 'Publish GitHub Release (leave unchecked for three-platform dry-run packaging)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Validate release tag, versions & frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+      updater: ${{ steps.updater.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detect updater signing key
+        id: updater
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate tag and plan release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
+        run: python3 .github/scripts/release.py plan
+      - name: Validate Homebrew Cask template
+        run: |
+          python3 .github/scripts/release.py render-cask \
+            --version "${{ steps.version.outputs.version }}" \
+            --repo "${{ github.repository }}" \
+            --sha256 "0000000000000000000000000000000000000000000000000000000000000000" \
+            --output "$RUNNER_TEMP/clickey.rb"
+          if command -v ruby >/dev/null 2>&1; then
+            ruby -c "$RUNNER_TEMP/clickey.rb"
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run format:rust:check
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS Apple Silicon
+            runner: macos-15
+            bundles: dmg,app
+            bundle_dir: dmg
+            bundle_suffix: aarch64.dmg
+            asset_suffix: aarch64.dmg
+            updater_kind: macos
+          - platform: Windows x64
+            runner: windows-2025
+            bundles: msi
+            bundle_dir: msi
+            bundle_suffix: x64_en-US.msi
+            asset_suffix: x64.msi
+            updater_kind: windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build installer
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          BUNDLES: ${{ matrix.bundles }}
+          BUNDLE_DIR: ${{ matrix.bundle_dir }}
+          BUNDLE_SUFFIX: ${{ matrix.bundle_suffix }}
+          ASSET_SUFFIX: ${{ matrix.asset_suffix }}
+          UPDATER_ENABLED: ${{ needs.check.outputs.updater }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          updater_args=()
+          if [[ "$UPDATER_ENABLED" == "true" ]]; then
+            updater_args=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          npm run tauri:build -- --bundles "$BUNDLES" "${updater_args[@]}" -- --locked
+          mkdir -p release-assets
+          cp "src-tauri/target/release/bundle/$BUNDLE_DIR/Clickey_${VERSION}_$BUNDLE_SUFFIX" \
+            "release-assets/Clickey_${VERSION}_$ASSET_SUFFIX"
+      - name: Collect updater artifacts
+        if: needs.check.outputs.updater == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          UPDATER_KIND: ${{ matrix.updater_kind }}
+        run: |
+          if [[ "$UPDATER_KIND" == "macos" ]]; then
+            cp "src-tauri/target/release/bundle/macos/Clickey.app.tar.gz" \
+              "release-assets/Clickey_${VERSION}_aarch64.app.tar.gz"
+            cp "src-tauri/target/release/bundle/macos/Clickey.app.tar.gz.sig" \
+              "release-assets/Clickey_${VERSION}_aarch64.app.tar.gz.sig"
+          else
+            cp "src-tauri/target/release/bundle/msi/Clickey_${VERSION}_x64_en-US.msi.sig" \
+              "release-assets/Clickey_${VERSION}_x64.msi.sig"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clickey-${{ matrix.bundle_dir }}
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 14
+
+  build_linux:
+    name: Build Linux x64 (Fedora 45)
+    needs: check
+    runs-on: ubuntu-24.04
+    container: quay.io/fedora/fedora:45
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build dependencies
+        run: |
+          dnf -y --setopt=install_weak_deps=False install \
+            ca-certificates cargo gcc git glibc-devel gzip \
+            libayatana-appindicator-gtk3-devel librsvg2-devel \
+            pkgconf-pkg-config tar webkit2gtk4.1-devel zstd
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build Linux installer archive
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          npm run tauri:build -- --no-bundle -- --locked
+          bash scripts/package-linux.sh "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clickey-linux-x64
+          path: release-assets/Clickey_${{ needs.check.outputs.version }}_linux_x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub Release
+    needs: [check, build, build_linux]
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+      version: ${{ steps.release.outputs.version }}
+      dmg_sha256: ${{ steps.release.outputs.dmg_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: clickey-*
+          merge-multiple: true
+          path: release-assets
+      - name: Verify installers and publish
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATER_ENABLED: ${{ needs.check.outputs.updater }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
+        run: python3 .github/scripts/release.py publish
+
+  homebrew_cask:
+    name: Update Homebrew Cask (optional tap)
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check Homebrew Tap configuration
+        id: check
+        env:
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TAP_REPO" && -n "$TAP_TOKEN" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Homebrew tap auto-publish enabled for $TAP_REPO."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Homebrew Cask Auto-Publish Skipped (Not Configured Yet)"
+              echo ""
+              echo "Configure repository variable \`HOMEBREW_TAP_REPO\` (e.g. \`xhugoliu/homebrew-tap\`) and secret \`HOMEBREW_TAP_TOKEN\` to enable automatic updates."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipping Homebrew Cask update (HOMEBREW_TAP_REPO / HOMEBREW_TAP_TOKEN not configured)."
+          fi
+      - name: Checkout Clickey scripts
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: clickey
+          persist-credentials: false
+      - name: Checkout Homebrew Tap repository
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.HOMEBREW_TAP_REPO }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Render and push Casks/clickey.rb
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+          DMG_SHA256: ${{ needs.publish.outputs.dmg_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 clickey/.github/scripts/release.py render-cask \
+            --version "$VERSION" \
+            --repo "${{ github.repository }}" \
+            --sha256 "$DMG_SHA256" \
+            --output "tap/Casks/clickey.rb"
+          if command -v ruby >/dev/null 2>&1; then
+            ruby -c tap/Casks/clickey.rb
+          fi
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- Casks/clickey.rb && [[ -z "$(git ls-files --others --exclude-standard Casks/clickey.rb)" ]]; then
+            echo "Casks/clickey.rb is already up to date."
+            exit 0
+          fi
+          git add Casks/clickey.rb
+          git commit -m "clickey ${VERSION}"
+          git push
