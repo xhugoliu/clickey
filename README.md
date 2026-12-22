@@ -2,7 +2,7 @@
 
 # Clickey
 
-**简体中文** · [English](#en)
+<p align="center"><a href="#en">English</a></p>
 
 用分层网格和肌肉记忆，减少手腕在鼠标与键盘之间来回切换。
 
@@ -152,7 +152,7 @@ GitHub Actions 会强校验标签与 5 个版本文件一致，测试并构建 A
 
 # Clickey
 
-[简体中文](#zh) · **English**
+<p align="center"><a href="#zh">简体中文</a></p>
 
 Use layered grids and muscle memory to reduce back-and-forth switching between keyboard and mouse.
 
