@@ -32,15 +32,15 @@
 ## Settings 与配置
 
 Settings 已经覆盖正式使用需要的主要入口，托盘左键可切换设置页显隐，右键菜单提供 `设置 / 暂停(或启动) / 退出`。<br>
-<img src="./screenshots/settings-general.png" alt="设置页 - 通用"><br>
+<img src="./screenshots/settings-general.webp" alt="设置页 - 通用"><br>
 通用页负责语言、主题、启动项，以及 `导入 / 导出 / 打开目录 / 恢复默认` 这些配置操作。<br>
-<img src="./screenshots/settings-hotkeys.png" alt="设置页 - 热键"><br>
+<img src="./screenshots/settings-hotkeys.webp" alt="设置页 - 热键"><br>
 热键页支持录制激活键和控制键，也会做冲突检测。<br>
-<img src="./screenshots/settings-layers-editor.png" alt="设置页 - 层编辑"><br>
+<img src="./screenshots/settings-layers-editor.webp" alt="设置页 - 层编辑"><br>
 Layers 支持增删、上下移动、`single/combo` 切换、表格化键位编辑和按层字体大小设置。<br>
-<img src="./screenshots/settings-overlay.png" alt="设置页 - 遮罩"><br>
+<img src="./screenshots/settings-overlay.webp" alt="设置页 - 遮罩"><br>
 Overlay 页集中调整透明度、颜色、线宽、字体，以及网格线和对角线显示。<br>
-<img src="./screenshots/settings-mouse.png" alt="设置页 - 鼠标"><br>
+<img src="./screenshots/settings-mouse.webp" alt="设置页 - 鼠标"><br>
 Mouse 页负责动作顺序与启用状态，以及平滑移动、随机落点、曲率、抖动和步进策略。
 
 配置以 override JSON 持久化，`settings.override.json` 只记录与默认配置不同的字段。Settings 的“打开目录”会直接打开配置所在目录。
@@ -182,15 +182,15 @@ The default layer layout follows the v3.1 approach: first use a two-stage combo 
 ## Settings and Config
 
 Settings already covers the main entry points for daily use. Left-clicking the tray icon toggles the Settings window, and the right-click menu provides `Settings / Pause (or Start) / Quit`.<br>
-<img src="./screenshots/settings-general-en.png" alt="Settings - General"><br>
+<img src="./screenshots/settings-general-en.webp" alt="Settings - General"><br>
 The General page handles language, theme, launch options, and the `Import / Export / Open Directory / Restore Defaults` actions.<br>
-<img src="./screenshots/settings-hotkeys-en.png" alt="Settings - Hotkeys"><br>
+<img src="./screenshots/settings-hotkeys-en.webp" alt="Settings - Hotkeys"><br>
 The Hotkeys page lets you record activation and control keys, with conflict detection built in.<br>
-<img src="./screenshots/settings-layers-editor-en.png" alt="Settings - Layers"><br>
+<img src="./screenshots/settings-layers-editor-en.webp" alt="Settings - Layers"><br>
 Layers can be added, removed, reordered, switched between `single` and `combo`, edited in tables, and configured with per-layer font sizes.<br>
-<img src="./screenshots/settings-overlay-en.png" alt="Settings - Overlay"><br>
+<img src="./screenshots/settings-overlay-en.webp" alt="Settings - Overlay"><br>
 The Overlay page controls opacity, colors, line width, fonts, and whether grid lines and diagonals are shown.<br>
-<img src="./screenshots/settings-mouse-en.png" alt="Settings - Mouse"><br>
+<img src="./screenshots/settings-mouse-en.webp" alt="Settings - Mouse"><br>
 The Mouse page manages action order, enabled states, smooth movement, randomized landing, curve, jitter, and step strategy.
 
 Configuration is persisted as override JSON. `settings.override.json` only stores values that differ from the defaults, and `Open Directory` opens the config location directly.
