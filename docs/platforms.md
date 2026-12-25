@@ -27,7 +27,7 @@ Clickey 在三大桌面平台上共享同一套 Core Engine 与 UI，但 Native 
 
 - `src-tauri/Info.plist` 合并 `LSUIElement = true`，以 agent app 方式启动。
 - 手动启动是否打开 Settings 由 `app.settingsWindow.openOnLaunch` 控制；通过登录自启拉起时始终静默常驻托盘。
-- Settings 窗口可见时显示 Dock 图标；关闭设置页（如 `Cmd+W`）隐藏回托盘并收起 Dock；`Cmd+Q` 或托盘“退出”才真正结束进程。
+- Settings 窗口可见时显示 Dock 图标；关闭设置页（如 `Cmd+W`）销毁窗口回托盘并收起 Dock；`Cmd+Q` 或托盘“退出”才真正结束进程。
 
 ### TCC 权限与签名
 

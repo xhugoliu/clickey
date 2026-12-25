@@ -210,6 +210,7 @@ struct AppState {
     nudge_repeat: Mutex<Option<NudgeRepeat>>,
     #[cfg(target_os = "macos")]
     last_accessibility_hint_at: Mutex<Option<SystemTime>>,
+    pending_backend_error: Mutex<Option<String>>,
     paused: Mutex<bool>,
     tray_menu_items: Mutex<Option<TrayMenuItems>>,
 }
@@ -262,6 +263,10 @@ const TRAY_MENU_QUIT_ID: &str = "tray-quit";
 const TRAY_ICON_ACTIVE_PNG: &[u8] = include_bytes!("../icons/tray-active.png");
 const TRAY_ICON_PAUSED_PNG: &[u8] = include_bytes!("../icons/tray-paused.png");
 const AUTOSTART_ARG: &str = "--autostart";
+const SETTINGS_WINDOW_TITLE: &str = "Clickey";
+const SETTINGS_WINDOW_WIDTH: f64 = 960.0;
+const SETTINGS_WINDOW_HEIGHT: f64 = 720.0;
+const OVERLAY_IDLE_WINDOW_SIZE: f64 = 16.0;
 
 const ERR_CONFIG_DIR_UNAVAILABLE: &str = "ERR_CONFIG_DIR_UNAVAILABLE";
 #[cfg(target_os = "linux")]
@@ -593,8 +598,10 @@ fn locale_from_config(config: &AppConfig) -> LocaleCode {
 
 fn show_settings_from_tray(app: &AppHandle, _state: &AppState) {
     if let Some(window) = app.get_webview_window("settings") {
-        if window.is_visible().unwrap_or(false) {
-            hide_settings(app);
+        let visible = window.is_visible().unwrap_or(false);
+        let minimized = window.is_minimized().unwrap_or(false);
+        if visible && !minimized {
+            close_settings(app);
             return;
         }
     }
@@ -621,13 +628,20 @@ fn set_settings_dock_visibility(app: &AppHandle, visible: bool) {
 #[cfg(not(target_os = "macos"))]
 fn set_settings_dock_visibility(_app: &AppHandle, _visible: bool) {}
 
-fn hide_settings(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("settings") {
-        let _ = window.hide();
-    }
+fn finish_settings_closed(app: &AppHandle) {
     set_settings_dock_visibility(app, false);
     #[cfg(target_os = "macos")]
     let _ = app.hide();
+}
+
+fn close_settings(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("settings") {
+        if window.close().is_err() {
+            finish_settings_closed(app);
+        }
+    } else {
+        finish_settings_closed(app);
+    }
 }
 
 fn tray_icon_image(paused: bool) -> Option<Image<'static>> {
@@ -1283,6 +1297,15 @@ fn get_config(state: State<'_, AppState>) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
+fn take_pending_backend_error(state: State<'_, AppState>) -> Option<String> {
+    state
+        .pending_backend_error
+        .lock()
+        .ok()
+        .and_then(|mut guard| guard.take())
+}
+
+#[tauri::command]
 fn reset_config(app: AppHandle, state: State<'_, AppState>) -> Result<AppConfig, String> {
     apply_runtime_config(&app, state.inner(), default_config())
 }
@@ -1701,9 +1724,8 @@ pub fn run() {
                 return;
             }
 
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                hide_settings(window.app_handle());
+            if let tauri::WindowEvent::Destroyed = event {
+                finish_settings_closed(window.app_handle());
             }
         })
         .manage(AppState {
@@ -1731,6 +1753,7 @@ pub fn run() {
             nudge_repeat: Mutex::new(None),
             #[cfg(target_os = "macos")]
             last_accessibility_hint_at: Mutex::new(None),
+            pending_backend_error: Mutex::new(None),
             paused: Mutex::new(false),
             tray_menu_items: Mutex::new(None),
         })
@@ -1741,6 +1764,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             apply_config,
             get_config,
+            take_pending_backend_error,
             reset_config,
             set_locale,
             get_config_dir,
@@ -1807,8 +1831,18 @@ pub fn run() {
             println!("[startup] activation hotkeys registered");
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app_handle, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = _event
+            {
+                show_settings(_app_handle);
+            }
+        });
 }
 
 fn register_tray(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
@@ -1907,32 +1941,17 @@ fn show_settings(app: &AppHandle) {
         return;
     }
 
-    let maybe_conf = app
-        .config()
-        .app
-        .windows
-        .iter()
-        .find(|window| window.label == "settings");
-
-    if let Some(conf) = maybe_conf {
-        if let Ok(window) =
-            WebviewWindowBuilder::from_config(app, conf).and_then(|builder| builder.build())
-        {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-        } else {
-            set_settings_dock_visibility(app, false);
-        }
-        return;
-    }
-
-    if let Ok(window) = WebviewWindowBuilder::new(app, "settings", WebviewUrl::default()).build() {
+    if let Ok(window) = WebviewWindowBuilder::new(app, "settings", WebviewUrl::default())
+        .title(SETTINGS_WINDOW_TITLE)
+        .inner_size(SETTINGS_WINDOW_WIDTH, SETTINGS_WINDOW_HEIGHT)
+        .visible(true)
+        .build()
+    {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     } else {
-        set_settings_dock_visibility(app, false);
+        finish_settings_closed(app);
     }
 }
 
@@ -1957,19 +1976,14 @@ fn should_emit_accessibility_hint(state: &AppState) -> bool {
 
 #[cfg(target_os = "macos")]
 fn emit_settings_error(app: &AppHandle, code: &str) {
-    let app_handle = app.clone();
     let payload = BackendErrorPayload {
         code: error_code(code),
     };
-
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(350));
-        let _ = app_handle.emit_to(
-            EventTarget::webview_window("settings"),
-            "backend:error",
-            payload,
-        );
-    });
+    let _ = app.emit_to(
+        EventTarget::webview_window("settings"),
+        "backend:error",
+        payload,
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -1994,9 +2008,17 @@ fn ensure_mouse_control_ready(app: &AppHandle, state: &AppState) -> Result<(), S
     );
 
     if should_emit_accessibility_hint(state) {
+        let already_open = app.get_webview_window("settings").is_some();
+        if !already_open {
+            if let Ok(mut pending) = state.pending_backend_error.lock() {
+                *pending = Some(error_code(ERR_MAC_ACCESSIBILITY_REQUIRED));
+            }
+        }
         show_settings(app);
         open_macos_accessibility_settings();
-        emit_settings_error(app, ERR_MAC_ACCESSIBILITY_REQUIRED);
+        if already_open {
+            emit_settings_error(app, ERR_MAC_ACCESSIBILITY_REQUIRED);
+        }
     }
 
     Err(error_code(ERR_MAC_ACCESSIBILITY_REQUIRED))
@@ -2009,6 +2031,7 @@ fn ensure_mouse_control_ready(_app: &AppHandle, _state: &AppState) -> Result<(),
 
 fn create_overlay_window(app: &AppHandle) -> tauri::Result<()> {
     let overlay = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay".into()))
+        .inner_size(OVERLAY_IDLE_WINDOW_SIZE, OVERLAY_IDLE_WINDOW_SIZE)
         .transparent(true)
         .decorations(false)
         .resizable(false)
@@ -2448,6 +2471,7 @@ fn show_secure_input_hint(app: &AppHandle, state: &AppState, region: &Region, lo
             {
                 return;
             }
+            let _ = handle.emit_to(EventTarget::webview_window("overlay"), "overlay:hide", ());
             if let Some(window) = handle.get_webview_window("overlay") {
                 let _ = window.hide();
             }
@@ -2610,6 +2634,7 @@ fn request_hide_overlay(app: &AppHandle, state: &AppState) {
 }
 
 fn clear_overlay_runtime(app: &AppHandle, state: &AppState) {
+    let _ = app.emit_to(EventTarget::webview_window("overlay"), "overlay:hide", ());
     #[cfg(target_os = "linux")]
     {
         let mut presentation = state

@@ -14,7 +14,7 @@
    - **不抢焦点、不直接读键盘、不自行持有业务快捷键状态机**；所有按键由 Native 层投递 `native:key` 驱动。
    - Linux GNOME Wayland 下，Canvas 渲染结果通过 `present_overlay_frame` 提交给 Shell 扩展显示。
 3. **Settings UI（Svelte，`src/routes/+page.svelte` 与 `src/lib/features/settings/`）**
-   - 普通可聚焦 WebView 窗口，负责配置编辑、override JSON 导入/导出、热键录制、更新检查与本地 Playground。
+   - 普通可聚焦 WebView 窗口，按需创建并在关闭时销毁（不常驻后台），负责配置编辑、override JSON 导入/导出、热键录制、更新检查与本地 Playground。
    - 不持有 Overlay 运行时状态机；改动在校验通过后自动调用 `apply_config` 生效并持久化。
    - Playground 复用 Core Engine 与“最近一次成功应用的配置”，不调用任何 Native 鼠标或全局热键能力。
    - 局部拖拽排序（鼠标动作循环）使用 `svelte-dnd-action`，不手写原生 HTML5 drag。
@@ -84,13 +84,13 @@
 
 ### Tauri Commands（前端 → 后端）
 
-- 配置管理：`get_config`、`apply_config`、`reset_config`、`set_locale`、`get_config_dir`、`export_override_json`、`import_override_json`
+- 配置管理：`get_config`、`apply_config`、`reset_config`、`set_locale`、`get_config_dir`、`export_override_json`、`import_override_json`、`take_pending_backend_error`
 - 更新检查：`check_release_update`（Linux 检查 `latest.json` 版本号；macOS / Windows 在前端经 `tauri-plugin-updater` 处理）
 - Overlay 与动作执行：`overlay_renderer_ready`、`present_overlay_frame`、`native_click`、`drag_session_back`、`close_overlay`
 
 ### Tauri Events（后端 → 前端）
 
-- 发往 `overlay`：`overlay:activate`、`overlay:action`、`native:key`、`overlay:secure-input`
+- 发往 `overlay`：`overlay:activate`、`overlay:action`、`overlay:hide`、`native:key`、`overlay:secure-input`
 - 发往 `settings`：`backend:error`
 
 ### 窗口权限边界（`src-tauri/capabilities/`）

@@ -1289,6 +1289,18 @@
     }
   }
 
+  function flushPendingAutoApply() {
+    if (!autoApplyTimer || isLoading || isApplying) {
+      return;
+    }
+
+    clearAutoApplyTimer();
+    const snapshot = ensureLayerFontSizesInConfig(cloneConfig(config));
+    if (validateConfig(snapshot).length === 0) {
+      void invoke("apply_config", { config: snapshot });
+    }
+  }
+
   onMount(() => {
     initLocale();
     syncSectionFromHash();
@@ -1301,9 +1313,13 @@
     const onSystemThemeChange = (event: MediaQueryListEvent) => {
       systemPrefersDark = event.matches;
     };
+    const onPageHide = () => {
+      flushPendingAutoApply();
+    };
 
     systemPrefersDark = systemThemeMedia.matches;
     window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("pagehide", onPageHide);
     systemThemeMedia.addEventListener("change", onSystemThemeChange);
 
     void (async () => {
@@ -1326,6 +1342,15 @@
         clearPersistentApplyError();
         await refreshResetAvailability();
         setLocalePreference(loaded.app.locale);
+
+        const pendingBackendError = await invoke<string | null>(
+          "take_pending_backend_error",
+        );
+        if (pendingBackendError) {
+          const message = resolveErrorMessage(pendingBackendError);
+          setPersistentApplyError(message);
+          pushToast("error", message);
+        }
       } catch (err) {
         const message = resolveErrorMessage(err);
         setPersistentApplyError(message);
@@ -1336,8 +1361,10 @@
     })();
 
     return () => {
+      flushPendingAutoApply();
       clearAutoApplyTimer();
       window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("pagehide", onPageHide);
       systemThemeMedia.removeEventListener("change", onSystemThemeChange);
       unlistenBackendError?.();
     };

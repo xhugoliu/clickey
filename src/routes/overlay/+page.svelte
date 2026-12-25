@@ -40,6 +40,7 @@
   let canvas: HTMLCanvasElement | null = null;
   const currentWindow = getCurrentWindow();
   let actionHintTimer: ReturnType<typeof setTimeout> | null = null;
+  let sessionSeq = 0;
   type NativeClickCommandResult = {
     continueOverlay?: boolean;
   };
@@ -113,6 +114,29 @@
     }
     clearTimeout(actionHintTimer);
     actionHintTimer = null;
+  }
+
+  function releaseCanvas() {
+    if (!canvas) {
+      return;
+    }
+    if (canvas.width !== 0) {
+      canvas.width = 0;
+    }
+    if (canvas.height !== 0) {
+      canvas.height = 0;
+    }
+  }
+
+  function releaseOverlayState() {
+    clearActionHintTimer();
+    actionHintVisible = false;
+    secureInputHintVisible = false;
+    runtime = null;
+    baseRegion = null;
+    viewport = undefined;
+    dragStartPoint = null;
+    releaseCanvas();
   }
 
   function showActionHint() {
@@ -219,6 +243,17 @@
       return;
     }
 
+    if (!config || !runtime || !baseRegion) {
+      releaseCanvas();
+      return;
+    }
+
+    const step = getCurrentStep(config, runtime);
+    if (!step) {
+      releaseCanvas();
+      return;
+    }
+
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       return;
@@ -228,20 +263,21 @@
     const height = viewport?.height ?? window.innerHeight;
     const scale = viewport?.scale ?? (window.devicePixelRatio || 1);
     const bitmapScale = viewport ? 1 : scale;
-    canvas.width = Math.floor(width * bitmapScale);
-    canvas.height = Math.floor(height * bitmapScale);
+    const targetWidth = Math.max(1, Math.floor(width * bitmapScale));
+    const targetHeight = Math.max(1, Math.floor(height * bitmapScale));
+    if (canvas.width !== targetWidth) {
+      canvas.width = targetWidth;
+    }
+    if (canvas.height !== targetHeight) {
+      canvas.height = targetHeight;
+    }
+
     ctx.setTransform(bitmapScale, 0, 0, bitmapScale, 0, 0);
-
     ctx.clearRect(0, 0, width, height);
-
-    if (!config || !runtime || !baseRegion) {
-      return;
-    }
-
-    const step = getCurrentStep(config, runtime);
-    if (!step) {
-      return;
-    }
+    ctx.save();
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.setLineDash([]);
 
     const display = getDisplayGrid(config, runtime, step);
     const offsetX = -baseRegion.x / scale;
@@ -410,12 +446,16 @@
         }).catch((error) => console.error("Could not present overlay", error));
       }
     }
+
+    ctx.restore();
   }
 
   async function handleKey(key: string) {
     if (!config || !runtime) {
       return;
     }
+
+    const activeSession = sessionSeq;
 
     if (shouldReturnToDragStart(key)) {
       await invoke("drag_session_back");
@@ -444,7 +484,8 @@
       } catch {
         await invoke("close_overlay");
       } finally {
-        if (!continueOverlay && !viewport) {
+        if (!continueOverlay && !viewport && sessionSeq === activeSession) {
+          releaseOverlayState();
           await currentWindow.hide();
         }
       }
@@ -453,7 +494,8 @@
 
     if (result.state.done) {
       await invoke("close_overlay");
-      if (!viewport) {
+      if (!viewport && sessionSeq === activeSession) {
+        releaseOverlayState();
         await currentWindow.hide();
       }
     }
@@ -464,11 +506,13 @@
     let unlistenAction: (() => void) | undefined;
     let unlistenKey: (() => void) | undefined;
     let unlistenSecureInput: (() => void) | undefined;
+    let unlistenHide: (() => void) | undefined;
 
     void (async () => {
       unlistenActivate = await listen<OverlayActivatePayload>(
         "overlay:activate",
         (event) => {
+          sessionSeq += 1;
           secureInputHintVisible = false;
           setLocale(resolveLocalePreference(event.payload.config.app.locale));
           config = event.payload.config;
@@ -507,13 +551,23 @@
       unlistenSecureInput = await listen<LocalePreference>(
         "overlay:secure-input",
         (event) => {
+          sessionSeq += 1;
           setLocale(resolveLocalePreference(event.payload));
           clearActionHintTimer();
+          actionHintVisible = false;
           runtime = null;
+          baseRegion = null;
+          viewport = undefined;
+          dragStartPoint = null;
           secureInputHintVisible = true;
-          draw();
+          releaseCanvas();
         },
       );
+
+      unlistenHide = await listen("overlay:hide", () => {
+        sessionSeq += 1;
+        releaseOverlayState();
+      });
 
       if (
         (navigator.platform || navigator.userAgent)
@@ -524,15 +578,20 @@
       }
     })();
 
-    const handleResize = () => draw();
+    const handleResize = () => {
+      if (config && runtime && baseRegion) {
+        draw();
+      }
+    };
     window.addEventListener("resize", handleResize);
 
     return () => {
-      clearActionHintTimer();
+      releaseOverlayState();
       unlistenActivate?.();
       unlistenAction?.();
       unlistenKey?.();
       unlistenSecureInput?.();
+      unlistenHide?.();
       window.removeEventListener("resize", handleResize);
     };
   });

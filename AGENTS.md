@@ -64,7 +64,7 @@ src-tauri/
     ├── pointer.rs             # 鼠标后端抽象（Linux Wayland D-Bus vs 非 Linux Enigo）
     ├── gnome_shell.rs         # Linux GNOME Shell D-Bus 通信与扩展生命周期监听
     ├── linux_shortcut.rs      # Linux 快捷键字符串解析
-    └── lib.rs                 # 主入口：配置持久化/校验、托盘、13 个 Tauri 命令、Overlay 生命周期、
+    └── lib.rs                 # 主入口：配置持久化/校验、托盘、14 个 Tauri 命令、Overlay 生命周期、
                                #         热键主线程投递、平滑移动（Instant pacing）、多屏与拖动执行
 linux/gnome-shell/clickey@xhugoliu/  # GNOME 51 Wayland Shell 扩展（extension/overlay/panel/pointer）
 scripts/                       # tauri-build.mjs（macOS 证书探测）、install-gnome.sh、package-linux.sh
