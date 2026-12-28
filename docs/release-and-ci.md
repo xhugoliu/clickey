@@ -14,6 +14,17 @@
 4. `src-tauri/Cargo.lock`（本地 `clickey` package 的 `version`）
 5. `src-tauri/tauri.conf.json`（`version`）
 
+### 自动递增版本号规则（面向 Agent 与日常迭代）
+
+完成实质性代码改动后，按以下 SemVer 规则自动检查并同步上述 5 个文件，**无需等待人工提醒**：
+
+- **PATCH（`x.y.Z` +1）**：Bug 修复、性能优化、样式/文案微调、不影响外部行为的内部重构、依赖安全修复。
+- **MINOR（`x.Y.0` +1，`Z` 归零）**：向下兼容的新功能、新增配置项/命令/平台能力。
+- **MAJOR（`X.0.0` +1，`Y`/`Z` 归零）**：不向下兼容的配置、IPC 或行为破坏性变更；触发 `MAJOR` 时先说明原因并等待用户确认。
+- **不升级版本**：仅修改文档（`README.md`、`AGENTS.md`、`docs/`）、注释、代码格式化、纯测试用例或仅影响本地开发环境的配置。
+- **按最新 Tag 去重**：以 `git describe --tags --abbrev=0` 得到的最新 `vX.Y.Z` 为基准。若当前 5 文件版本已高于最新 Tag（同周期内已有未发版提交），**不要重复累加**；若后续改动提升了变更级别（例如已从 `1.1.0` 升至 `1.1.1`，又新增了兼容功能），则基于最新 Tag 重算为 `1.2.0`（而非 `1.2.1`）。
+- **校验与边界**：修改后运行 `python3 .github/scripts/release.py check-version` 确认 5 文件一致；**禁止自动执行 `git tag` 或推送标签**（发版仍由人工显式打 Tag 触发）；在交付回复中明确说明 `v旧版本 -> v新版本` 与原因。
+
 发布判定规则（`release.py plan`）：
 
 - PR 与 `main` 推送（`.github/workflows/ci.yml`）：仅运行 `check` 任务（5 文件版本一致性 + Homebrew Cask 模板校验 + 前端检查 + `cargo fmt --check`），**不会自动发版**。

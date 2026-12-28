@@ -89,7 +89,7 @@ scripts/                       # tauri-build.mjs（macOS 证书探测）、insta
 - **新增或修改配置字段**：同步检查 `src/lib/shared/default-config.json`、`src/lib/core/types.ts`、`src-tauri/src/config.rs`、`src-tauri/src/lib.rs`（校验与运行时消费）、`src/routes/+page.svelte` + `src/lib/features/settings/`、`src/lib/i18n/locales/{zh-CN,en-US}.ts` 及相关单测。
 - **新增或修改 Tauri 命令/事件**：同步更新 `src-tauri/src/lib.rs`（`generate_handler!` 与命令实现）、`src/lib/ipc/types.ts`、对应前端调用方，以及 `docs/architecture.md` 速查表；涉及新插件权限时更新 `src-tauri/capabilities/`。
 - **修改 Rust 平台代码**：核对 `#[cfg(target_os = "linux")]` / `#[cfg(not(target_os = "linux"))]` / `macos` 分支的 `use` 导入，避免跨平台 CI 编译失败；热键注册/注销一律经 `run_on_main_thread` 投递。
-- **发版提升版本号（仅在明确要发布时执行）**：同步更新 5 个文件且保持三段式稳定版本号一致：`package.json`、`package-lock.json`（含 `packages[""]`）、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`（本地 `clickey` 条目）、`src-tauri/tauri.conf.json`。详见 `docs/release-and-ci.md`。
+- **自动递增版本号（无需提醒）**：实质代码改动后，以最新 Tag（`vX.Y.Z`）为基准按 SemVer 递增三段式版本（禁预发布后缀）：修复/优化升 `PATCH`，兼容新功能/配置升 `MINOR`（`PATCH` 归零），破坏性变更先确认再升 `MAJOR`；纯文档/注释/格式/测试不升版本。若当前版本已高于最新 Tag 则不重复累加，仅级别升级时基于最新 Tag 重算。须同步 5 文件（`package.json`、`package-lock.json` 含 `packages[""]`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src-tauri/tauri.conf.json`）并跑 `release.py check-version`。**禁自动 `git tag`**，变更须汇报 `v旧 -> v新` 与原因（见 `docs/release-and-ci.md`）。
 
 ---
 
@@ -99,3 +99,4 @@ scripts/                       # tauri-build.mjs（macOS 证书探测）、insta
 2. **验证通过**：改动对应的前端/Rust 检查与测试已实际跑通。
 3. **边界清晰**：未破坏 Core / Overlay / Settings / Native 职责边界，无多余重构。
 4. **文档克制**：未新增白名单外的过程文档，未将临时调试文件或本机隐私信息带入仓库。
+5. **版本一致**：实质改动已按第 6 节同步版本号并汇报（未擅自打 Tag）。
