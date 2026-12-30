@@ -195,3 +195,26 @@ input:focus-visible {
   border: 1px solid #666666;
   background: var(--paper);
 }
+
+.site-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #c6c6c6 transparent;
+}
+
+.site-scroll::-webkit-scrollbar {
+  height: 5px;
+  width: 5px;
+}
+
+.site-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.site-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #cccccc;
+}
+
+.site-scroll::-webkit-scrollbar-thumb:hover {
+  background: #aaaaaa;
+}

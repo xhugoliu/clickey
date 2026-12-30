@@ -398,7 +398,7 @@
           </a>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-3">
+        <div class="grid gap-6 md:grid-cols-3">
           <!-- macOS -->
           <div
             class="flex flex-col justify-between gap-3 border-t border-[var(--line)] pt-3.5"
@@ -413,17 +413,14 @@
                 {t("install.mac.desc")}
               </p>
             </div>
-            <div class="space-y-2">
-              <pre
-                class="overflow-x-auto rounded-[3px] border border-[var(--line)] bg-[var(--surface-card)] p-2.5 font-mono text-[10.5px] leading-relaxed text-[var(--ink)]">{brewCommand}</pre>
-              <button
-                type="button"
-                class="site-link border-0 bg-transparent p-0"
-                onclick={copyBrewCommand}
-              >
-                {copiedBrew ? `✓ ${t("install.copied")}` : t("install.copy")}
-              </button>
-            </div>
+            <a
+              href="https://github.com/xhugoliu/clickey/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              class="site-link"
+            >
+              Clickey_*_aarch64.dmg ↗
+            </a>
           </div>
 
           <!-- Windows -->
@@ -446,7 +443,7 @@
               rel="noreferrer"
               class="site-link"
             >
-              Clickey_*_x64_en-US.msi ↗
+              Clickey_*_x64.msi ↗
             </a>
           </div>
 
@@ -473,6 +470,30 @@
               Clickey_*_linux_x64.tar.gz ↗
             </a>
           </div>
+        </div>
+
+        <!-- Full-width Homebrew Cask Bar (zero overflow on desktop, thin custom scroll on narrow screens) -->
+        <div
+          class="rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)]"
+        >
+          <div
+            class="flex items-center justify-between border-b border-[var(--line-soft)] px-3.5 py-2"
+          >
+            <span
+              class="font-mono text-[10px] tracking-[0.1em] text-[var(--ink-quiet)]"
+            >
+              HOMEBREW CASK · MACOS
+            </span>
+            <button
+              type="button"
+              class="site-link border-0 bg-transparent p-0"
+              onclick={copyBrewCommand}
+            >
+              {copiedBrew ? `✓ ${t("install.copied")}` : t("install.copy")}
+            </button>
+          </div>
+          <pre
+            class="site-scroll overflow-x-auto px-3.5 py-3 font-mono text-[11px] leading-relaxed text-[var(--ink)]">{brewCommand}</pre>
         </div>
       </section>
     </main>
