@@ -371,9 +371,9 @@
     point: Point,
     action: MouseAction,
     dragStart: Point | null,
-    wasDirectSpace: boolean,
+    completedNudgeDirect: boolean,
   ) {
-    if (usedNudgeInSession && wasDirectSpace) {
+    if (completedNudgeDirect) {
       missionNudge = true;
     }
 
@@ -535,8 +535,14 @@
     pushKey(formatKeyBadge(key));
 
     if (result.clickPoint) {
+      const completedNudgeDirect = usedNudgeInSession && wasDirectSpace;
+
       if (activeAction === "drag" && !dragStartPoint) {
+        if (completedNudgeDirect) {
+          missionNudge = true;
+        }
         dragStartPoint = result.clickPoint;
+        usedNudgeInSession = false;
         const nextState = createInitialState(config, SANDBOX_REGION);
         runtime = nextState;
         animateRegionTo(nextState.region);
@@ -552,7 +558,7 @@
         finalPoint,
         finalAction,
         finalDragStart,
-        wasDirectSpace,
+        completedNudgeDirect,
       );
       return;
     }
@@ -740,12 +746,45 @@
       if (runtime) {
         processOverlayKey(" ");
       }
+      if (!(await sleep(620, token))) break;
+
+      // Beat 4: Arrow nudge + Space direct onto Star button
+      const starCenter = getElementVirtualCenter("btn-star") ?? {
+        x: 985,
+        y: 120,
+      };
+      const starPlan = resolveKeysForPoint(
+        config,
+        SANDBOX_REGION,
+        starCenter,
+        2,
+      );
+
+      activateOverlay(true);
+      if (!(await sleep(220, token))) break;
+
+      for (const k of starPlan.keys) {
+        processOverlayKey(k);
+        if (!(await sleep(200, token))) break;
+      }
+      if (runtime) {
+        const nudgeKey =
+          starCenter.x >= starPlan.landingPoint.x ? "ArrowRight" : "ArrowLeft";
+        processOverlayKey(nudgeKey);
+        if (!(await sleep(180, token))) break;
+        processOverlayKey(" ");
+      }
       if (!(await sleep(880, token))) break;
 
       activeFilter = "all";
       tasks = tasks.map((item) => ({ ...item, done: false, pinned: false }));
       cardLocation = "todo";
+      isStarred = false;
       contextMenuPos = null;
+      missionLeftClick = false;
+      missionRightClick = false;
+      missionDrag = false;
+      missionNudge = false;
       if (!(await sleep(280, token))) break;
     }
 
