@@ -15,16 +15,16 @@
   const DEMO_REGION: Region = { x: 0, y: 0, width: 1200, height: 675 };
   const config = createBaseSiteConfig();
 
-  // Exact target coordinates matching the fixed 1200x675 light workspace below:
+  // Exact target coordinates matching the full-bleed 1200x675 workspace below:
   // 1) Small 20px checkbox on Task 1 -> full 3-key precision (Col -> Row -> 3x5 fine)
-  const CHECKBOX1_TARGET: Point = { x: 118, y: 204 };
+  const CHECKBOX1_TARGET: Point = { x: 52, y: 162 };
   // 2) Wide Task 2 row -> Right Click with 2 keys + Space direct
-  const TASK2_TARGET: Point = { x: 276, y: 268 };
+  const TASK2_TARGET: Point = { x: 200, y: 238 };
   // 3) Large draggable card -> Drag Start with 2 keys + Space direct (skip 3x5)
-  const DRAG_CARD_TARGET: Point = { x: 678, y: 250 };
-  // 4) Huge Done drop column -> Drag End with ONLY 1 column key + Space direct!
+  const DRAG_CARD_TARGET: Point = { x: 678, y: 204 };
+  // 4) Huge Done drop column -> Drag End with ONLY 1 column key ('t') + Space direct!
   const DONE_COLUMN_TARGET: Point = { x: 995, y: 338 };
-  const IDLE_POINTER: Point = { x: 168, y: 552 };
+  const IDLE_POINTER: Point = { x: 140, y: 540 };
 
   // Genuine Core Engine plans
   const clickPlan = resolveKeysForPoint(config, DEMO_REGION, CHECKBOX1_TARGET);
@@ -561,74 +561,68 @@
 </script>
 
 <div
-  class="relative select-none overflow-hidden"
-  style="width:1200px;height:675px;background:#eaeaea;color:#2c2c2c;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;"
+  class="relative select-none overflow-hidden bg-[#ffffff] text-[#2c2c2c]"
+  style="width:1200px;height:675px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;box-shadow:inset 0 0 0 1px #d4d4d4;"
 >
-  <!-- Architectural Drafting Paper Grid -->
+  <!-- Full-bleed Workspace Header (52px) -->
   <div
-    class="pointer-events-none absolute inset-0"
-    style="background-image:linear-gradient(to right, rgba(0,0,0,0.034) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.034) 1px, transparent 1px);background-size:48px 48px;"
-  ></div>
-
-  <!-- Top Light System Menu Bar -->
-  <div
-    class="flex h-[34px] items-center justify-between border-b border-[#d4d4d4] bg-[#f5f5f5] px-5 text-[12px] text-[#444444]"
+    class="flex h-[52px] items-center justify-between border-b border-[#e5e5e5] bg-[#f8f8f8] px-7"
   >
-    <div class="flex items-center gap-4">
-      <div class="flex items-center gap-2 font-medium text-[#222222]">
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 512 512"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect x="16" y="16" width="480" height="480" rx="92" fill="#E2E2E2" />
-          <line
-            x1="176"
-            y1="88"
-            x2="176"
-            y2="424"
-            stroke="#777777"
-            stroke-width="56"
-            stroke-linecap="round"
-          />
-          <line
-            x1="336"
-            y1="88"
-            x2="336"
-            y2="424"
-            stroke="#777777"
-            stroke-width="56"
-            stroke-linecap="round"
-          />
-          <line
-            x1="88"
-            y1="176"
-            x2="424"
-            y2="176"
-            stroke="#777777"
-            stroke-width="56"
-            stroke-linecap="round"
-          />
-          <line
-            x1="88"
-            y1="336"
-            x2="424"
-            y2="336"
-            stroke="#777777"
-            stroke-width="56"
-            stroke-linecap="round"
-          />
-          <circle cx="256" cy="256" r="30" fill="#777777" />
-        </svg>
-        <span>Clickey</span>
-      </div>
-      <span class="text-[#7a7a7a]">File</span>
-      <span class="text-[#7a7a7a]">Edit</span>
-      <span class="text-[#7a7a7a]">Workspace</span>
+    <div class="flex items-center gap-3">
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 512 512"
+        fill="none"
+        aria-hidden="true"
+        class="rounded-[3px] border border-[#d6d6d6]"
+      >
+        <rect x="16" y="16" width="480" height="480" rx="92" fill="#EDEDED" />
+        <line
+          x1="176"
+          y1="88"
+          x2="176"
+          y2="424"
+          stroke="#888888"
+          stroke-width="56"
+          stroke-linecap="round"
+        />
+        <line
+          x1="336"
+          y1="88"
+          x2="336"
+          y2="424"
+          stroke="#888888"
+          stroke-width="56"
+          stroke-linecap="round"
+        />
+        <line
+          x1="88"
+          y1="176"
+          x2="424"
+          y2="176"
+          stroke="#888888"
+          stroke-width="56"
+          stroke-linecap="round"
+        />
+        <line
+          x1="88"
+          y1="336"
+          x2="424"
+          y2="336"
+          stroke="#888888"
+          stroke-width="56"
+          stroke-linecap="round"
+        />
+        <circle cx="256" cy="256" r="30" fill="#888888" />
+      </svg>
+      <span class="text-[15px] font-medium tracking-tight text-[#222222]">
+        Clickey Workspace
+      </span>
+      <span class="font-mono text-[11px] text-[#999999]">main</span>
     </div>
-    <div class="flex items-center gap-3.5 font-mono text-[11px] text-[#666666]">
+
+    <div class="flex items-center gap-5 font-mono text-[11px] text-[#666666]">
       <span class="inline-flex items-center gap-1.5 text-[#333333]">
         <span
           class="h-1.5 w-1.5 rounded-full"
@@ -642,224 +636,197 @@
               : "Left Click"}
         </span>
       </span>
-      <span class="text-[#777777]">09:41</span>
+      <span class="text-[#888888]">15×15 Combo → 3×5 Fine</span>
+      <span
+        class="rounded-[3px] px-2.5 py-0.5 font-medium"
+        style={scene.task1Done && scene.cardState === "done"
+          ? "background:#2c2c2c;color:#ffffff;"
+          : "background:#efefef;color:#444444;"}
+      >
+        {scene.task1Done && scene.cardState === "done"
+          ? "2 / 2 Done"
+          : scene.task1Done
+            ? "1 / 2 Done"
+            : "0 / 2 Done"}
+      </span>
     </div>
   </div>
 
-  <!-- Centered Light Minimalist Desktop App Window (clean hairlines, minimal nesting) -->
-  <div
-    class="absolute overflow-hidden rounded-[8px] border border-[#cccccc] bg-[#ffffff] text-[#2c2c2c] shadow-[0_18px_46px_rgba(0,0,0,0.08)]"
-    style="left:76px;top:64px;width:1048px;height:520px;"
-  >
-    <!-- Window Titlebar -->
+  <!-- Full-bleed Workspace Interior (height 623px, y = 52 .. 675) -->
+  <div class="relative h-[623px] w-full">
+    <!-- Left Pane: Hairline-Divided Checklist (x = 0 .. 480) -->
     <div
-      class="flex h-[48px] items-center justify-between border-b border-[#e5e5e5] bg-[#f8f8f8] px-5"
+      class="absolute border-r border-[#eaeaea] px-8 py-7"
+      style="left:0;top:0;width:480px;height:623px;"
     >
-      <div class="flex items-center gap-3.5">
-        <div class="flex items-center gap-2">
-          <span class="h-2.5 w-2.5 rounded-full bg-[#cccccc]"></span>
-          <span class="h-2.5 w-2.5 rounded-full bg-[#bbbbbb]"></span>
-          <span class="h-2.5 w-2.5 rounded-full bg-[#aaaaaa]"></span>
-        </div>
-        <span class="text-[14px] font-medium tracking-tight text-[#222222]">
-          Clickey Workspace
+      <div
+        class="mb-2 flex h-[36px] items-center justify-between border-b border-[#ececec] pb-2.5"
+      >
+        <span
+          class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#777777]"
+        >
+          Checklist
         </span>
-        <span class="font-mono text-[11px] text-[#888888]">main</span>
+        <span class="font-mono text-[11px] text-[#999999]">3 items</span>
       </div>
 
-      <div class="flex items-center gap-4 font-mono text-[11px] text-[#666666]">
-        <span>15×15 Combo → 3×5 Fine</span>
-        <span
-          class="rounded-[3px] px-2 py-0.5 font-medium"
-          style={scene.task1Done && scene.cardState === "done"
-            ? "background:#2c2c2c;color:#ffffff;"
-            : "background:#efefef;color:#444444;"}
+      <div class="divide-y divide-[#efefef]">
+        <!-- Task 1: Small 20px checkbox center at (52, 162) -->
+        <div
+          class="flex h-[76px] items-center gap-4 px-2.5"
+          style={scene.task1Flash > 0.1 ? "background:#efefef;" : ""}
         >
-          {scene.task1Done && scene.cardState === "done"
-            ? "2 / 2 Done"
-            : scene.task1Done
-              ? "1 / 2 Done"
-              : "0 / 2 Done"}
-        </span>
+          <div
+            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border text-[12px] font-bold"
+            style={scene.task1Done
+              ? "border-color:#2c2c2c;background:#2c2c2c;color:#ffffff;"
+              : "border-color:#b5b5b5;background:#ffffff;color:transparent;"}
+          >
+            ✓
+          </div>
+          <div class="min-w-0">
+            <div
+              class="text-[15px] font-medium"
+              style={scene.task1Done
+                ? "color:#888888;text-decoration:line-through;"
+                : "color:#222222;"}
+            >
+              Approve PR #42 — Grid Engine
+            </div>
+            <div class="mt-0.5 font-mono text-[11px] text-[#888888]">
+              3 keys · precision checkbox click
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 2: Row center at (200, 238) for Right-Click context menu -->
+        <div
+          class="flex h-[76px] items-center gap-4 px-2.5"
+          style={scene.contextMenuOpacity > 0.05 ? "background:#f4f4f4;" : ""}
+        >
+          <div
+            class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
+          ></div>
+          <div>
+            <div class="text-[15px] font-medium text-[#2c2c2c]">
+              Review overlay contrast presets
+            </div>
+            <div class="mt-0.5 font-mono text-[11px] text-[#888888]">
+              right click · context menu
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 3 -->
+        <div class="flex h-[76px] items-center gap-4 px-2.5">
+          <div
+            class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
+          ></div>
+          <div>
+            <div class="text-[15px] font-normal text-[#444444]">
+              Verify macOS & Wayland builds
+            </div>
+            <div class="mt-0.5 font-mono text-[11px] text-[#999999]">
+              CI · Release
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiet Spec Line -->
+      <div
+        class="mt-14 flex items-center justify-between border-t border-[#efefef] pt-4 font-mono text-[11px] text-[#888888]"
+      >
+        <span>Smooth Move · 220 ms</span>
+        <span>Space = Direct</span>
       </div>
     </div>
 
-    <!-- Workspace Interior -->
-    <div class="relative h-[472px] w-full">
-      <!-- Left Pane: Hairline-Divided Checklist -->
-      <div
-        class="absolute border-r border-[#eaeaea] px-6 py-5"
-        style="left:0;top:0;width:430px;height:472px;"
-      >
+    <!-- Right Pane: Two-Column Clean Kanban Board (x = 480 .. 1200) -->
+    <div
+      class="absolute grid grid-cols-2 gap-7 px-8 py-7 pb-20"
+      style="left:480px;top:0;width:720px;height:623px;"
+    >
+      <!-- In Progress Column (card center at 678, 204) -->
+      <div class="flex flex-col">
         <div
-          class="mb-2 flex items-center justify-between border-b border-[#ececec] pb-2.5"
+          class="mb-4 flex h-[36px] items-center justify-between border-b border-[#ececec] pb-2.5"
         >
           <span
             class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#777777]"
           >
-            Checklist
+            In Progress
           </span>
-          <span class="font-mono text-[11px] text-[#999999]">3 items</span>
+          <span class="font-mono text-[11px] text-[#888888]">
+            {scene.cardState === "todo" ? "1" : "0"}
+          </span>
         </div>
 
-        <div class="divide-y divide-[#efefef]">
-          <!-- Task 1: Small checkbox at (118, 204) -->
+        {#if scene.cardState === "todo"}
           <div
-            class="flex h-[64px] items-center gap-3.5 px-2"
-            style={scene.task1Flash > 0.1 ? "background:#efefef;" : ""}
+            class="rounded-[5px] border border-[#c6c6c6] bg-[#fafafa] p-5 shadow-[0_3px_10px_rgba(0,0,0,0.04)]"
           >
             <div
-              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border text-[12px] font-bold"
-              style={scene.task1Done
-                ? "border-color:#2c2c2c;background:#2c2c2c;color:#ffffff;"
-                : "border-color:#b5b5b5;background:#ffffff;color:transparent;"}
+              class="flex items-center justify-between font-mono text-[10px] text-[#777777]"
             >
-              ✓
+              <span>DRAG · SPACE DIRECT</span>
+              <span>#12</span>
             </div>
-            <div class="min-w-0">
-              <div
-                class="text-[14px] font-medium"
-                style={scene.task1Done
-                  ? "color:#888888;text-decoration:line-through;"
-                  : "color:#222222;"}
-              >
-                Approve PR #42 — Grid Engine
-              </div>
-              <div class="font-mono text-[11px] text-[#888888]">
-                3 keys · precision checkbox click
-              </div>
+            <div class="mt-3 text-[16px] font-medium text-[#222222]">
+              Ship v1.2 Release
             </div>
+            <p class="mt-2 text-[13px] leading-relaxed text-[#666666]">
+              Large target — skip 3×5 with Space.
+            </p>
           </div>
-
-          <!-- Task 2: Center at (276, 268) for Right-Click context menu -->
+        {:else}
           <div
-            class="flex h-[64px] items-center gap-3.5 px-2"
-            style={scene.contextMenuOpacity > 0.05 ? "background:#f4f4f4;" : ""}
+            class="flex h-[156px] items-center justify-center font-mono text-[12px] text-[#b0b0b0]"
           >
-            <div
-              class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
-            ></div>
-            <div>
-              <div class="text-[14px] font-medium text-[#2c2c2c]">
-                Review overlay contrast presets
-              </div>
-              <div class="font-mono text-[11px] text-[#888888]">
-                right click · context menu
-              </div>
-            </div>
+            {scene.cardState === "dragging" ? "Dragging..." : "—"}
           </div>
-
-          <!-- Task 3 -->
-          <div class="flex h-[64px] items-center gap-3.5 px-2">
-            <div
-              class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
-            ></div>
-            <div>
-              <div class="text-[14px] font-normal text-[#444444]">
-                Verify macOS & Wayland builds
-              </div>
-              <div class="font-mono text-[11px] text-[#999999]">
-                CI · Release
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quiet Footer Metadata -->
-        <div
-          class="mt-10 flex items-center justify-between border-t border-[#efefef] pt-4 font-mono text-[11px] text-[#888888]"
-        >
-          <span>Smooth Move · 220 ms</span>
-          <span>Space = Direct</span>
-        </div>
+        {/if}
       </div>
 
-      <!-- Right Pane: Two-Column Clean Kanban Board (zero double-nested boxes) -->
-      <div
-        class="absolute grid grid-cols-2 gap-6 px-6 py-5"
-        style="left:430px;top:0;width:618px;height:472px;"
-      >
-        <!-- In Progress Column -->
-        <div class="flex flex-col">
-          <div
-            class="mb-4 flex items-center justify-between border-b border-[#ececec] pb-2.5"
+      <!-- Done Column (single clean dashed drop area, center around y=338 for 1-key T + Space!) -->
+      <div class="flex flex-col">
+        <div
+          class="mb-4 flex h-[36px] items-center justify-between border-b border-[#ececec] pb-2.5"
+        >
+          <span
+            class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#444444]"
           >
-            <span
-              class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#777777]"
-            >
-              In Progress
-            </span>
-            <span class="font-mono text-[11px] text-[#888888]">
-              {scene.cardState === "todo" ? "1" : "0"}
-            </span>
-          </div>
-
-          {#if scene.cardState === "todo"}
-            <div
-              class="rounded-[5px] border border-[#c6c6c6] bg-[#fafafa] p-4 shadow-[0_3px_10px_rgba(0,0,0,0.04)]"
-            >
-              <div
-                class="flex items-center justify-between font-mono text-[10px] text-[#777777]"
-              >
-                <span>DRAG · SPACE DIRECT</span>
-                <span>#12</span>
-              </div>
-              <div class="mt-2.5 text-[15px] font-medium text-[#222222]">
-                Ship v1.2 Release
-              </div>
-              <p class="mt-1.5 text-[12px] leading-relaxed text-[#666666]">
-                Large target — skip 3×5 with Space.
-              </p>
-            </div>
-          {:else}
-            <div
-              class="flex h-[132px] items-center justify-center font-mono text-[12px] text-[#b0b0b0]"
-            >
-              {scene.cardState === "dragging" ? "Dragging..." : "—"}
-            </div>
-          {/if}
+            Done
+          </span>
+          <span class="font-mono text-[11px] text-[#555555]">
+            {scene.cardState === "done" ? "1" : "0"}
+          </span>
         </div>
 
-        <!-- Done Column (single clean dashed drop area, center around y=338 for 1-key T + Space!) -->
-        <div class="flex flex-col">
-          <div
-            class="mb-4 flex items-center justify-between border-b border-[#ececec] pb-2.5"
-          >
-            <span
-              class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#444444]"
+        <div
+          class="flex flex-1 flex-col rounded-[5px] border p-5"
+          style={scene.cardState === "done"
+            ? `border-color:${scene.doneFlash > 0.1 ? "#2c2c2c" : "#b8b8b8"};background:${scene.doneFlash > 0.1 ? "#ececec" : "#f7f7f7"};`
+            : "border-style:dashed;border-color:#cccccc;background:#fcfcfc;align-items:center;justify-content:center;"}
+        >
+          {#if scene.cardState === "done"}
+            <div
+              class="flex items-center justify-between font-mono text-[10px] text-[#555555]"
             >
-              Done
+              <span class="font-semibold text-[#222222]">DONE ✓</span>
+              <span>#12</span>
+            </div>
+            <div class="mt-3 text-[16px] font-medium text-[#222222]">
+              Ship v1.2 Release
+            </div>
+            <p class="mt-2 text-[13px] leading-relaxed text-[#666666]">
+              Dropped via 1-key T + Space.
+            </p>
+          {:else}
+            <span class="font-mono text-[12px] text-[#888888]">
+              Drop Zone
             </span>
-            <span class="font-mono text-[11px] text-[#555555]">
-              {scene.cardState === "done" ? "1" : "0"}
-            </span>
-          </div>
-
-          <div
-            class="flex flex-1 flex-col rounded-[5px] border p-4"
-            style={scene.cardState === "done"
-              ? `border-color:${scene.doneFlash > 0.1 ? "#2c2c2c" : "#b8b8b8"};background:${scene.doneFlash > 0.1 ? "#ececec" : "#f7f7f7"};`
-              : "border-style:dashed;border-color:#cccccc;background:#fcfcfc;align-items:center;justify-content:center;"}
-          >
-            {#if scene.cardState === "done"}
-              <div
-                class="flex items-center justify-between font-mono text-[10px] text-[#555555]"
-              >
-                <span class="font-semibold text-[#222222]">DONE ✓</span>
-                <span>#12</span>
-              </div>
-              <div class="mt-2.5 text-[15px] font-medium text-[#222222]">
-                Ship v1.2 Release
-              </div>
-              <p class="mt-1.5 text-[12px] leading-relaxed text-[#666666]">
-                Dropped via 1-key T + Space.
-              </p>
-            {:else}
-              <span class="font-mono text-[12px] text-[#888888]">
-                Drop Zone
-              </span>
-            {/if}
-          </div>
+          {/if}
         </div>
       </div>
     </div>
@@ -998,10 +965,10 @@
     </div>
   </div>
 
-  <!-- Seamless Light Paper Loop Reset -->
+  <!-- Seamless White Loop Reset -->
   {#if scene.resetVeilOpacity > 0.001}
     <div
-      class="pointer-events-none absolute inset-0 z-50 bg-[#eaeaea]"
+      class="pointer-events-none absolute inset-0 z-50 bg-[#ffffff]"
       style={`opacity:${scene.resetVeilOpacity};`}
     ></div>
   {/if}

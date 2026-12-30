@@ -861,30 +861,30 @@
     {/each}
   </div>
 
-  <!-- Light Paper Simulated 16:9 Desktop Viewport (single clean frame directly on paper) -->
+  <!-- Full-bleed Light Workspace Stage (zero fake OS desktop / nested window chrome) -->
   <div
     bind:this={boardEl}
-    class="relative aspect-[16/9] w-full select-none overflow-hidden rounded-[4px] border border-[#cccccc]"
-    style="background:#e6e6e6;"
+    class="relative flex aspect-[16/9] w-full select-none flex-col overflow-hidden rounded-[4px] border border-[#cccccc] bg-[#ffffff] text-[#2c2c2c]"
   >
-    <!-- Subtle architectural drafting paper texture -->
+    <!-- Workspace Header -->
     <div
-      class="pointer-events-none absolute inset-0"
-      style="background-image:linear-gradient(to right, rgba(0,0,0,0.032) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.032) 1px, transparent 1px);background-size:48px 48px;"
-    ></div>
-
-    <!-- Mock Light System Menu Bar -->
-    <div
-      class="relative z-10 flex h-[6.2%] items-center justify-between border-b border-[#d4d4d4] bg-[#f4f4f4]/95 px-4 text-[11px] text-[#444444]"
+      class="relative z-10 flex items-center justify-between border-b border-[#e6e6e6] bg-[#f8f8f8] px-4 py-2.5"
     >
-      <div class="flex items-center gap-3.5">
-        <span class="font-semibold tracking-tight text-[#222222]">Clickey</span>
-        <span class="hidden sm:inline text-[#777777]">File</span>
-        <span class="hidden sm:inline text-[#777777]">Edit</span>
-        <span class="hidden sm:inline text-[#777777]">View</span>
+      <div class="flex items-center gap-2.5">
+        <span
+          class="text-xs sm:text-sm font-medium tracking-tight text-[#222222]"
+        >
+          {t("sandbox.app.title")}
+        </span>
+        <span class="hidden sm:inline font-mono text-[10px] text-[#999999]">
+          main
+        </span>
       </div>
-      <div class="flex items-center gap-3.5 font-mono text-[10px]">
-        <span class="inline-flex items-center gap-1.5 text-[#444444]">
+
+      <div class="flex items-center gap-3.5 text-[11px]">
+        <span
+          class="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] text-[#555555]"
+        >
           <span
             class="h-1.5 w-1.5 rounded-full {runtime
               ? 'bg-[#2c2c2c]'
@@ -892,263 +892,231 @@
           ></span>
           <span>{actionLabel(activeAction, dragStartPoint)}</span>
         </span>
-        <span class="text-[#777777]">09:41</span>
+
+        <div
+          class="hidden sm:flex items-center gap-1.5 border-l border-[#e2e2e2] pl-3 font-mono text-[#555555]"
+        >
+          <button
+            type="button"
+            data-sandbox-target="btn-dec"
+            class="flex h-5 w-5 items-center justify-center rounded-[2px] hover:bg-[#eaeaea]"
+            onclick={() => {
+              clickCounter = Math.max(0, clickCounter - 1);
+            }}
+          >
+            −
+          </button>
+          <span class="min-w-[1.2rem] text-center font-medium text-[#222222]">
+            {clickCounter}
+          </span>
+          <button
+            type="button"
+            data-sandbox-target="btn-inc"
+            class="flex h-5 w-5 items-center justify-center rounded-[2px] hover:bg-[#eaeaea]"
+            onclick={() => {
+              clickCounter += 1;
+            }}
+          >
+            +
+          </button>
+        </div>
+
+        <button
+          type="button"
+          data-sandbox-target="btn-star"
+          class="inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition {isStarred
+            ? 'bg-[#333333] text-[#fafafa]'
+            : 'text-[#555555] hover:bg-[#eaeaea]'}"
+          onclick={() => {
+            isStarred = !isStarred;
+          }}
+        >
+          <span>{isStarred ? "★" : "☆"}</span>
+          <span>
+            {isStarred ? t("sandbox.app.starred") : t("sandbox.app.star")}
+          </span>
+        </button>
       </div>
     </div>
 
-    <!-- Mock Light App Window Inside Desktop -->
-    <div
-      class="relative z-10 flex h-[93.8%] items-center justify-center p-[3.2%]"
-    >
+    <!-- Main Split Workspace -->
+    <div class="relative z-10 grid flex-1 grid-cols-12 overflow-hidden">
+      <!-- Left Pane: Hairline-Divided Checklist (supports Left & Right Click) -->
       <div
-        class="flex h-full w-full flex-col overflow-hidden rounded-[6px] border border-[#cfcfcf] bg-[#ffffff] text-[#2c2c2c] shadow-[0_16px_38px_rgba(0,0,0,0.07)]"
+        class="col-span-5 flex flex-col overflow-hidden border-r border-[#ebebeb] p-5"
       >
-        <!-- Window Titlebar -->
+        <!-- Filter Tabs (flat underline) -->
         <div
-          class="flex items-center justify-between border-b border-[#e6e6e6] bg-[#f8f8f8] px-4 py-2.5"
+          class="flex items-center gap-4 border-b border-[#ececec] pb-2.5 text-[11px]"
         >
-          <div class="flex items-center gap-3">
-            <div class="flex items-center gap-1.5">
-              <span class="h-2.5 w-2.5 rounded-full bg-[#cccccc]"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-[#bdbdbd]"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-[#aaaaaa]"></span>
-            </div>
-            <span
-              class="text-xs sm:text-sm font-medium tracking-tight text-[#222222]"
-            >
-              {t("sandbox.app.title")}
-            </span>
-          </div>
-
-          <div class="flex items-center gap-3 text-[11px]">
-            <div
-              class="hidden sm:flex items-center gap-1.5 font-mono text-[#555555]"
-            >
-              <button
-                type="button"
-                data-sandbox-target="btn-dec"
-                class="flex h-5 w-5 items-center justify-center rounded-[2px] hover:bg-[#eaeaea]"
-                onclick={() => {
-                  clickCounter = Math.max(0, clickCounter - 1);
-                }}
-              >
-                −
-              </button>
-              <span
-                class="min-w-[1.2rem] text-center font-medium text-[#222222]"
-              >
-                {clickCounter}
-              </span>
-              <button
-                type="button"
-                data-sandbox-target="btn-inc"
-                class="flex h-5 w-5 items-center justify-center rounded-[2px] hover:bg-[#eaeaea]"
-                onclick={() => {
-                  clickCounter += 1;
-                }}
-              >
-                +
-              </button>
-            </div>
-
+          {#each [{ id: "all", label: t("sandbox.app.filterAll") }, { id: "todo", label: t("sandbox.app.filterTodo") }, { id: "done", label: t("sandbox.app.filterDone") }] as tab (tab.id)}
             <button
               type="button"
-              data-sandbox-target="btn-star"
-              class="inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition {isStarred
-                ? 'bg-[#333333] text-[#fafafa]'
-                : 'text-[#555555] hover:bg-[#eaeaea]'}"
+              data-sandbox-target={`filter-${tab.id}`}
+              class="pb-0.5 font-medium transition {activeFilter === tab.id
+                ? 'border-b border-[#222222] text-[#222222]'
+                : 'text-[#888888] hover:text-[#222222]'}"
               onclick={() => {
-                isStarred = !isStarred;
+                activeFilter = tab.id as FilterTab;
               }}
             >
-              <span>{isStarred ? "★" : "☆"}</span>
-              <span>
-                {isStarred ? t("sandbox.app.starred") : t("sandbox.app.star")}
-              </span>
+              {tab.label}
             </button>
-          </div>
+          {/each}
         </div>
 
-        <!-- Main Split Workspace (hairline split, minimal nesting) -->
-        <div class="grid flex-1 grid-cols-12 overflow-hidden">
-          <!-- Left Pane: Hairline-Divided Checklist (supports Left & Right Click) -->
-          <div
-            class="col-span-5 flex flex-col border-r border-[#ebebeb] p-4 overflow-hidden"
-          >
-            <!-- Filter Tabs (flat underline, no outer container box) -->
-            <div
-              class="flex items-center gap-4 border-b border-[#ececec] pb-2 text-[11px]"
+        <!-- Hairline Checklist Rows -->
+        <div class="divide-y divide-[#efefef]">
+          {#each filteredTasks as task (task.id)}
+            <button
+              type="button"
+              data-sandbox-target={task.id}
+              class="flex w-full items-center justify-between gap-2.5 px-1 py-3.5 text-left text-xs sm:text-[13px] transition hover:bg-[#fafafa]"
+              onclick={() => {
+                tasks = tasks.map((item) =>
+                  item.id === task.id ? { ...item, done: !item.done } : item,
+                );
+              }}
+              oncontextmenu={(event) => {
+                event.preventDefault();
+                contextTargetId = task.id;
+                contextMenuPos = { x: 260, y: 290 };
+              }}
             >
-              {#each [{ id: "all", label: t("sandbox.app.filterAll") }, { id: "todo", label: t("sandbox.app.filterTodo") }, { id: "done", label: t("sandbox.app.filterDone") }] as tab (tab.id)}
-                <button
-                  type="button"
-                  data-sandbox-target={`filter-${tab.id}`}
-                  class="pb-0.5 font-medium transition {activeFilter === tab.id
-                    ? 'border-b border-[#222222] text-[#222222]'
-                    : 'text-[#888888] hover:text-[#222222]'}"
-                  onclick={() => {
-                    activeFilter = tab.id as FilterTab;
-                  }}
-                >
-                  {tab.label}
-                </button>
-              {/each}
-            </div>
-
-            <!-- Hairline Checklist Rows -->
-            <div class="divide-y divide-[#efefef]">
-              {#each filteredTasks as task (task.id)}
-                <button
-                  type="button"
-                  data-sandbox-target={task.id}
-                  class="flex w-full items-center justify-between gap-2.5 px-1 py-3 text-left text-xs transition hover:bg-[#fafafa]"
-                  onclick={() => {
-                    tasks = tasks.map((item) =>
-                      item.id === task.id
-                        ? { ...item, done: !item.done }
-                        : item,
-                    );
-                  }}
-                  oncontextmenu={(event) => {
-                    event.preventDefault();
-                    contextTargetId = task.id;
-                    contextMenuPos = { x: 260, y: 290 };
-                  }}
-                >
-                  <span class="flex min-w-0 items-center gap-2.5">
-                    <span
-                      class="flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border text-[10px] font-bold {task.done
-                        ? 'border-[#333333] bg-[#333333] text-[#ffffff]'
-                        : 'border-[#bbbbbb] bg-[#ffffff]'}"
-                    >
-                      {task.done ? "✓" : ""}
-                    </span>
-                    <span
-                      class="truncate {task.done
-                        ? 'text-[#888888] line-through'
-                        : 'text-[#2c2c2c]'}"
-                    >
-                      {t(task.labelKey)}
-                    </span>
-                  </span>
-                  {#if task.pinned}
-                    <span
-                      class="shrink-0 font-mono text-[9px] font-medium uppercase tracking-wider text-[#666666]"
-                    >
-                      PIN
-                    </span>
-                  {/if}
-                </button>
-              {/each}
-            </div>
-          </div>
-
-          <!-- Right Pane: Clean Two-Column Drag & Drop Board (no double-nested boxes) -->
-          <div class="col-span-7 grid grid-cols-2 gap-4 p-4 overflow-hidden">
-            <!-- In Progress Column -->
-            <div data-sandbox-target="drop-todo" class="flex flex-col">
-              <div
-                class="mb-3 flex items-center justify-between border-b border-[#ececec] pb-2"
-              >
+              <span class="flex min-w-0 items-center gap-2.5">
                 <span
-                  class="font-mono text-[10px] uppercase tracking-[0.1em] text-[#777777]"
+                  class="flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border text-[10px] font-bold {task.done
+                    ? 'border-[#333333] bg-[#333333] text-[#ffffff]'
+                    : 'border-[#bbbbbb] bg-[#ffffff]'}"
                 >
-                  {t("sandbox.app.todoCol")}
+                  {task.done ? "✓" : ""}
                 </span>
-                <span class="font-mono text-[10px] text-[#888888]">
-                  {cardLocation === "todo" ? 1 : 0}
+                <span
+                  class="truncate {task.done
+                    ? 'text-[#888888] line-through'
+                    : 'text-[#2c2c2c]'}"
+                >
+                  {t(task.labelKey)}
                 </span>
-              </div>
-
-              {#if cardLocation === "todo"}
-                <div
-                  data-sandbox-target="drag-card"
-                  class="rounded-[4px] border border-[#cccccc] bg-[#fafafa] p-3.5 transition {draggingGhostPos
-                    ? 'opacity-30'
-                    : ''}"
+              </span>
+              {#if task.pinned}
+                <span
+                  class="shrink-0 font-mono text-[9px] font-medium uppercase tracking-wider text-[#666666]"
                 >
-                  <div
-                    class="flex items-center justify-between gap-2 font-mono text-[10px] text-[#777777]"
-                  >
-                    <span>DRAG · SPACE</span>
-                    <span>#12</span>
-                  </div>
-                  <div class="mt-2 text-xs font-medium text-[#222222]">
-                    {t("sandbox.app.dragCardTitle")}
-                  </div>
-                  <p class="mt-1 text-[10.5px] leading-relaxed text-[#777777]">
-                    {t("sandbox.app.dragCardSub")}
-                  </p>
-                </div>
-              {:else}
-                <div
-                  class="flex flex-1 items-center justify-center font-mono text-[11px] text-[#bbbbbb]"
-                >
-                  —
-                </div>
+                  PIN
+                </span>
               {/if}
-            </div>
-
-            <!-- Done Column Drop Target (single clean dashed surface) -->
-            <div class="flex flex-col">
-              <div
-                class="mb-3 flex items-center justify-between border-b border-[#ececec] pb-2"
-              >
-                <span
-                  class="font-mono text-[10px] uppercase tracking-[0.1em] text-[#444444]"
-                >
-                  {t("sandbox.app.doneCol")}
-                </span>
-                <span class="font-mono text-[10px] text-[#555555]">
-                  {cardLocation === "done" ? 1 : 0}
-                </span>
-              </div>
-
-              <div
-                data-sandbox-target="drop-done"
-                class="flex flex-1 flex-col rounded-[4px] border p-3.5 transition {cardLocation ===
-                'done'
-                  ? 'border-[#aaaaaa] bg-[#f6f6f6]'
-                  : 'items-center justify-center border-dashed border-[#cccccc] bg-[#fcfcfc] text-center text-[11px] text-[#888888]'}"
-              >
-                {#if cardLocation === "done"}
-                  <div data-sandbox-target="drag-card">
-                    <div
-                      class="flex items-center justify-between gap-2 font-mono text-[10px] text-[#555555]"
-                    >
-                      <span class="font-semibold text-[#222222]">DONE ✓</span>
-                      <span>#12</span>
-                    </div>
-                    <div class="mt-2 text-xs font-medium text-[#222222]">
-                      {t("sandbox.app.dragCardTitle")}
-                    </div>
-                    <p
-                      class="mt-1 text-[10.5px] leading-relaxed text-[#666666]"
-                    >
-                      {t("sandbox.app.dragCardDoneSub")}
-                    </p>
-                  </div>
-                {:else}
-                  <span>{t("sandbox.app.dropHint")}</span>
-                {/if}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Window Footer Status -->
-        <div
-          class="flex items-center justify-between border-t border-[#ececec] bg-[#fafafa] px-4 py-1.5 font-mono text-[10px] text-[#888888]"
-        >
-          <span>
-            {t("sandbox.app.lastEvent")}:
-            <span class="ml-1 text-[#333333]">
-              {lastEventText || t("sandbox.app.lastEventNone")}
-            </span>
-          </span>
-          <span>1200 × 675</span>
+            </button>
+          {/each}
         </div>
       </div>
+
+      <!-- Right Pane: Clean Two-Column Drag & Drop Board -->
+      <div class="col-span-7 grid grid-cols-2 gap-5 overflow-hidden p-5">
+        <!-- In Progress Column -->
+        <div data-sandbox-target="drop-todo" class="flex flex-col">
+          <div
+            class="mb-3.5 flex items-center justify-between border-b border-[#ececec] pb-2"
+          >
+            <span
+              class="font-mono text-[10px] uppercase tracking-[0.1em] text-[#777777]"
+            >
+              {t("sandbox.app.todoCol")}
+            </span>
+            <span class="font-mono text-[10px] text-[#888888]">
+              {cardLocation === "todo" ? 1 : 0}
+            </span>
+          </div>
+
+          {#if cardLocation === "todo"}
+            <div
+              data-sandbox-target="drag-card"
+              class="rounded-[4px] border border-[#cccccc] bg-[#fafafa] p-4 transition {draggingGhostPos
+                ? 'opacity-30'
+                : ''}"
+            >
+              <div
+                class="flex items-center justify-between gap-2 font-mono text-[10px] text-[#777777]"
+              >
+                <span>DRAG · SPACE</span>
+                <span>#12</span>
+              </div>
+              <div
+                class="mt-2.5 text-xs sm:text-[13.5px] font-medium text-[#222222]"
+              >
+                {t("sandbox.app.dragCardTitle")}
+              </div>
+              <p class="mt-1.5 text-[11px] leading-relaxed text-[#777777]">
+                {t("sandbox.app.dragCardSub")}
+              </p>
+            </div>
+          {:else}
+            <div
+              class="flex flex-1 items-center justify-center font-mono text-[11px] text-[#bbbbbb]"
+            >
+              —
+            </div>
+          {/if}
+        </div>
+
+        <!-- Done Column Drop Target -->
+        <div class="flex flex-col">
+          <div
+            class="mb-3.5 flex items-center justify-between border-b border-[#ececec] pb-2"
+          >
+            <span
+              class="font-mono text-[10px] uppercase tracking-[0.1em] text-[#444444]"
+            >
+              {t("sandbox.app.doneCol")}
+            </span>
+            <span class="font-mono text-[10px] text-[#555555]">
+              {cardLocation === "done" ? 1 : 0}
+            </span>
+          </div>
+
+          <div
+            data-sandbox-target="drop-done"
+            class="flex flex-1 flex-col rounded-[4px] border p-4 transition {cardLocation ===
+            'done'
+              ? 'border-[#aaaaaa] bg-[#f6f6f6]'
+              : 'items-center justify-center border-dashed border-[#cccccc] bg-[#fcfcfc] text-center text-[11px] text-[#888888]'}"
+          >
+            {#if cardLocation === "done"}
+              <div data-sandbox-target="drag-card">
+                <div
+                  class="flex items-center justify-between gap-2 font-mono text-[10px] text-[#555555]"
+                >
+                  <span class="font-semibold text-[#222222]">DONE ✓</span>
+                  <span>#12</span>
+                </div>
+                <div
+                  class="mt-2.5 text-xs sm:text-[13.5px] font-medium text-[#222222]"
+                >
+                  {t("sandbox.app.dragCardTitle")}
+                </div>
+                <p class="mt-1.5 text-[11px] leading-relaxed text-[#666666]">
+                  {t("sandbox.app.dragCardDoneSub")}
+                </p>
+              </div>
+            {:else}
+              <span>{t("sandbox.app.dropHint")}</span>
+            {/if}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Workspace Footer Status -->
+    <div
+      class="relative z-10 flex items-center justify-between border-t border-[#ececec] bg-[#fafafa] px-4 py-1.5 font-mono text-[10px] text-[#888888]"
+    >
+      <span>
+        {t("sandbox.app.lastEvent")}:
+        <span class="ml-1 text-[#333333]">
+          {lastEventText || t("sandbox.app.lastEventNone")}
+        </span>
+      </span>
+      <span>1200 × 675</span>
     </div>
 
     <!-- Simulated Floating Right-Click Context Menu -->
