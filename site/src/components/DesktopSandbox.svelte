@@ -590,9 +590,17 @@
       return;
     }
 
+    const isSemicolon = event.key === ";" || event.code === "Semicolon";
+    const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+    const semicolonUsedInCurrentStep =
+      runtime !== null &&
+      (getCurrentStep(config, runtime)?.keys.some(
+        (candidate) => normalizeKeyCode(candidate) === ";",
+      ) ??
+        false);
+
     const isActivationCombo =
-      (event.key === ";" || event.code === "Semicolon") &&
-      (event.ctrlKey || event.metaKey || event.altKey || !runtime);
+      isSemicolon && (hasModifier || !runtime || !semicolonUsedInCurrentStep);
 
     if (isActivationCombo) {
       event.preventDefault();
