@@ -66,9 +66,10 @@ src-tauri/
     ├── linux_shortcut.rs      # Linux 快捷键字符串解析
     └── lib.rs                 # 主入口：配置持久化/校验、托盘、14 个 Tauri 命令、Overlay 生命周期、
                                #         热键主线程投递、平滑移动（Instant pacing）、多屏与拖动执行
-linux/gnome-shell/clickey@xhugoliu/  # GNOME 51 Wayland Shell 扩展（extension/overlay/panel/pointer）
-scripts/                       # tauri-build.mjs（macOS 证书探测）、install-gnome.sh、package-linux.sh
-.github/                       # workflows/{ci,release}.yml 与 scripts/release.py（版本校验与 Tag 发布编排）
+linux/gnome-shell/clickey@xhugoliu/  # GNOME 51 Wayland 扩展（extension/overlay/panel/pointer）
+site/                          # GitHub Pages 在线体验（复用 $lib/core）与 README 动画合成场景
+scripts/                       # tauri-build.mjs、render-demo.mjs、install-gnome.sh、package-linux.sh
+.github/                       # workflows/{ci,release,pages}.yml 与 scripts/release.py
 ```
 
 ---
@@ -80,7 +81,7 @@ scripts/                       # tauri-build.mjs（macOS 证书探测）、insta
 - 前端必跑：`npm run check`、`npm run lint`、`npm test`
 - Rust 改动必跑：`npm run format:rust:check`、`cargo test --manifest-path src-tauri/Cargo.toml`
 - 格式检查/修复：`npm run format:check` / `npm run format`
-- 本地开发与打包：`npm run tauri:dev`、`npm run tauri:build`、`npm run build`
+- 本地开发与打包：`npm run tauri:dev`、`npm run tauri:build`、`npm run build`、`npm run pages:build`、`npm run demo:render`
 
 ---
 

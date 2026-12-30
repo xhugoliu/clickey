@@ -6,7 +6,9 @@
 
 用分层网格和肌肉记忆，减少手腕在鼠标与键盘之间来回切换。
 
-![Playground 演示](./screenshots/playground-demo.gif)
+> **[在线体验（GitHub Pages）](https://xhugoliu.github.io/clickey/)** — 无需安装，直接在浏览器里试用模拟桌面沙盒与气泡练习。
+
+![Clickey 交互演示](./screenshots/clickey-demo.webp)
 
 ## 功能概览
 
@@ -78,7 +80,9 @@ brew install --cask --no-quarantine xhugoliu/tap/clickey
 ### 打包
 
 - 构建桌面应用：`npm run tauri:build`
-- 仅构建前端：`npm run build`
+- 仅构建桌面前端：`npm run build`
+- 构建在线体验页（GitHub Pages）：`npm run pages:build`（本地预览：`npm run pages:dev`）
+- 重新合成 README 动画：`npm run demo:render`（需本机 Chrome 与 `img2webp`）
 
 ### Fedora 45 · GNOME 51 Wayland
 
@@ -156,7 +160,9 @@ GitHub Actions 会强校验标签与 5 个版本文件一致，测试并构建 A
 
 Use layered grids and muscle memory to reduce back-and-forth switching between keyboard and mouse.
 
-![Playground Demo](./screenshots/playground-demo.gif)
+> **[Try Clickey Online (GitHub Pages)](https://xhugoliu.github.io/clickey/)** — try the interactive desktop sandbox and bubble playground right in your browser without installing anything.
+
+![Clickey Demo](./screenshots/clickey-demo.webp)
 
 ## Highlights
 
@@ -228,7 +234,9 @@ You can also download `Clickey_<version>_aarch64.dmg` directly from [GitHub Rele
 ### Build
 
 - Build the desktop app: `npm run tauri:build`
-- Build the frontend only: `npm run build`
+- Build the desktop frontend only: `npm run build`
+- Build the online experience (GitHub Pages): `npm run pages:build` (local dev: `npm run pages:dev`)
+- Re-render the README animation: `npm run demo:render` (requires local Chrome and `img2webp`)
 
 ### Fedora 45 · GNOME 51 Wayland
 

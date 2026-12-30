@@ -38,7 +38,7 @@
 
 1. **`check`（`ci.yml` 与 `release.yml` 首阶段，`ubuntu-24.04`，Node 22）**
    - `ci.yml` 运行 `python3 .github/scripts/release.py check-version`；`release.yml` 检测 `TAURI_SIGNING_PRIVATE_KEY` Secret 并运行 `python3 .github/scripts/release.py plan` 强校验标签与版本同步。
-   - 校验 `render-cask` 生成的 Ruby 语法，并依次执行：`npm run check`、`npm run lint`、`npm test`、`npm run format:rust:check`。
+   - 校验 `render-cask` 生成的 Ruby 语法，并依次执行：`npm run check`（含 `pages:check`）、`npm run pages:build`（`ci.yml`）、`npm run lint`、`npm test`、`npm run format:rust:check`。
 2. **`build`（`release.yml`，macOS Apple Silicon `macos-15` + Windows `windows-2025`）**
    - 运行 `cargo test --release --locked --manifest-path src-tauri/Cargo.toml`。
    - 构建安装包：
@@ -53,6 +53,8 @@
    - 上传全部资产到 draft release，**逐一比对 GitHub 返回的 SHA-256 摘要**，全部通过后再将 Release 设为正式发布并标记 `--latest`，并输出 `published`、`version` 与 macOS DMG 的 `dmg_sha256`。
 5. **`homebrew_cask`（`release.yml`，可选，仅在正式发布后执行）**
    - 当仓库变量 `HOMEBREW_TAP_REPO`（如 `xhugoliu/homebrew-tap`）与 Secret `HOMEBREW_TAP_TOKEN` 均已配置时，通过 `python3 .github/scripts/release.py render-cask` 渲染并推送 `Casks/clickey.rb` 到 Tap 仓库；未配置时优雅跳过，不阻断发布。
+6. **`Deploy GitHub Pages`（`.github/workflows/pages.yml`）**
+   - 当 `main` 分支中在线体验页相关文件（`site/**`、`src/lib/core/**`、`default-config.json`、`vite.pages.config.js` 等）变更或手动触发 `workflow_dispatch` 时，独立运行 `npm run pages:check` 与 `npm run pages:build`（输出 `dist-pages/`），并通过官方 `actions/deploy-pages` 自动发布到 GitHub Pages（仓库 Settings -> Pages 需启用 GitHub Actions 来源）。与桌面端 Tauri 构建及 Release 流程完全解耦。
 
 ---
 

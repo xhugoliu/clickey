@@ -19,6 +19,7 @@ export default [
       "node_modules/**",
       ".svelte-kit/**",
       "dist/**",
+      "dist-pages/**",
       "build/**",
       "coverage/**",
       "src-tauri/target/**",
