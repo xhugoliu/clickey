@@ -226,9 +226,9 @@
       {/if}
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-4">
       <label
-        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]"
+        class="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-[var(--ink-quiet)] hover:text-[var(--ink)]"
       >
         <input
           type="checkbox"
@@ -239,14 +239,14 @@
       </label>
       <button
         type="button"
-        class="site-btn h-7 px-2.5 text-[11px]"
+        class="site-link border-0 bg-transparent p-0"
         onclick={() => startRound(true)}
       >
         {t("playground.nextTarget")}
       </button>
       <button
         type="button"
-        class="site-btn h-7 px-2.5 text-[11px]"
+        class="site-link border-0 bg-transparent p-0"
         onclick={resetStats}
       >
         {t("playground.resetStats")}
@@ -346,9 +346,7 @@
   </div>
 
   <!-- Keystroke Trail + Target Hint Strip -->
-  <div
-    class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line-soft)] pt-2.5 text-xs"
-  >
+  <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
     <div class="flex items-center gap-2">
       <span
         class="h-1.5 w-1.5 rounded-full {hasFocus

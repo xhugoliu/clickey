@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { applyKey, createInitialState } from "$lib/core";
+  import { applyKey, createInitialState, regionCenter } from "$lib/core";
   import type { MouseAction, Point, Region, RuntimeState } from "$lib/core";
   import OverlayCanvas from "../components/OverlayCanvas.svelte";
   import { createBaseSiteConfig } from "../lib/presets";
@@ -15,25 +15,37 @@
   const DEMO_REGION: Region = { x: 0, y: 0, width: 1200, height: 675 };
   const config = createBaseSiteConfig();
 
-  // Exact target coordinates matching the fixed 1200x675 light workspace below
-  const TASK1_TARGET: Point = { x: 265, y: 199 };
-  const DRAG_CARD_TARGET: Point = { x: 678, y: 248 };
-  const DONE_DROP_TARGET: Point = { x: 965, y: 252 };
+  // Exact target coordinates matching the fixed 1200x675 light workspace below:
+  // 1) Small 20px checkbox on Task 1 -> full 3-key precision (Col -> Row -> 3x5 fine)
+  const CHECKBOX1_TARGET: Point = { x: 118, y: 204 };
+  // 2) Wide Task 2 row -> Right Click with 2 keys + Space direct
+  const TASK2_TARGET: Point = { x: 276, y: 268 };
+  // 3) Large draggable card -> Drag Start with 2 keys + Space direct (skip 3x5)
+  const DRAG_CARD_TARGET: Point = { x: 678, y: 250 };
+  // 4) Huge Done drop column -> Drag End with ONLY 1 column key + Space direct!
+  const DONE_COLUMN_TARGET: Point = { x: 995, y: 338 };
   const IDLE_POINTER: Point = { x: 168, y: 552 };
 
-  // Compute genuine key sequences & runtime states via the real Core Engine
-  const clickPlan = resolveKeysForPoint(config, DEMO_REGION, TASK1_TARGET);
+  // Genuine Core Engine plans
+  const clickPlan = resolveKeysForPoint(config, DEMO_REGION, CHECKBOX1_TARGET);
+  const rightClickPlan = resolveKeysForPoint(
+    config,
+    DEMO_REGION,
+    TASK2_TARGET,
+    2,
+  );
   const dragStartPlan = resolveKeysForPoint(
     config,
     DEMO_REGION,
     DRAG_CARD_TARGET,
     2,
   );
+  // Single column key ('t') + Space direct lands at (1000, 338), dead-center inside Done!
   const dragEndPlan = resolveKeysForPoint(
     config,
     DEMO_REGION,
-    DONE_DROP_TARGET,
-    2,
+    DONE_COLUMN_TARGET,
+    1,
   );
 
   function buildStates(keys: string[]): RuntimeState[] {
@@ -49,16 +61,20 @@
   }
 
   const clickStates = buildStates(clickPlan.keys);
+  const rightClickStates = buildStates(rightClickPlan.keys);
   const dragStartStates = buildStates(dragStartPlan.keys);
   const dragEndStates = buildStates(dragEndPlan.keys);
+  const dragEndLanding = regionCenter(
+    dragEndStates[dragEndStates.length - 1].region,
+  );
 
   function fmtKey(key: string): string {
     if (key === " ") return "Space";
     return key.length === 1 ? key.toUpperCase() : key;
   }
 
-  // Brisk daily-driver tempo (~2x faster than initial draft): 5.40s seamless loop
-  const TOTAL_MS = 5400;
+  // 3 complete daily-driver actions in 6.90s (~2.3s per operation)
+  const TOTAL_MS = 6900;
 
   let timeMs = $state(0);
 
@@ -70,33 +86,46 @@
 
   function buildFrameSchedule(): Array<{ t: number; d: number }> {
     const segments: Array<{ start: number; end: number; stepMs: number }> = [
-      { start: 0, end: 260, stepMs: 0 }, // Idle light desktop
-      { start: 260, end: 340, stepMs: 40 }, // Overlay snap-in
-      { start: 340, end: 560, stepMs: 0 }, // Read 15x15 grid + Left Click pill
-      { start: 560, end: 680, stepMs: 40 }, // Action pill fade-out
-      { start: 680, end: 760, stepMs: 40 }, // Column crop
-      { start: 760, end: 940, stepMs: 0 }, // Hold column strip
-      { start: 940, end: 1020, stepMs: 40 }, // Row crop -> Layer 2 3x5
-      { start: 1020, end: 1240, stepMs: 0 }, // Hold Layer 2 over Task 1
-      { start: 1240, end: 1760, stepMs: 35 }, // Overlay out + brisk Bezier glide + click ripple
-      { start: 1760, end: 2240, stepMs: 0 }, // Hold checked Task 1
-      { start: 2240, end: 2320, stepMs: 40 }, // Overlay snap-in for Scene 2
-      { start: 2320, end: 2440, stepMs: 0 }, // Brief beat before Enter
-      { start: 2440, end: 2520, stepMs: 40 }, // Enter -> Drag · Start
-      { start: 2520, end: 2800, stepMs: 0 }, // Read Drag · Start
-      { start: 2800, end: 2880, stepMs: 40 }, // Drag Start col crop
-      { start: 2880, end: 3040, stepMs: 0 }, // Hold col strip
-      { start: 3040, end: 3120, stepMs: 40 }, // Drag Start row crop
-      { start: 3120, end: 3300, stepMs: 0 }, // Hold over card
-      { start: 3300, end: 3400, stepMs: 50 }, // Space -> Drag · End reset + dashed line
-      { start: 3400, end: 3720, stepMs: 0 }, // Read Drag · End + dashed preview
-      { start: 3720, end: 3800, stepMs: 40 }, // Drag End col crop (dashed line moves)
-      { start: 3800, end: 3960, stepMs: 0 }, // Hold col strip
-      { start: 3960, end: 4040, stepMs: 40 }, // Drag End row crop onto Done zone
-      { start: 4040, end: 4220, stepMs: 0 }, // Hold locked on Done zone
-      { start: 4220, end: 4900, stepMs: 35 }, // Overlay out + glide + grab + drag + drop ripple
-      { start: 4900, end: 5280, stepMs: 0 }, // Hold completed board
-      { start: 5280, end: 5400, stepMs: 40 }, // Crisp loop reset fade
+      // Scene 1: Precision Left Click on tiny checkbox (3 keys: A -> J -> fine)
+      { start: 0, end: 220, stepMs: 0 },
+      { start: 220, end: 300, stepMs: 40 },
+      { start: 300, end: 520, stepMs: 0 },
+      { start: 520, end: 640, stepMs: 40 },
+      { start: 640, end: 720, stepMs: 40 },
+      { start: 720, end: 880, stepMs: 0 },
+      { start: 880, end: 960, stepMs: 40 },
+      { start: 960, end: 1180, stepMs: 0 },
+      { start: 1180, end: 1660, stepMs: 35 }, // Overlay out + Bezier glide + ripple
+      { start: 1660, end: 2040, stepMs: 0 }, // Hold checked Task 1
+
+      // Scene 2: Right-Click Todo -> Context Menu (Enter + W -> M -> Space direct)
+      { start: 2040, end: 2120, stepMs: 40 },
+      { start: 2120, end: 2220, stepMs: 0 },
+      { start: 2220, end: 2300, stepMs: 40 }, // Enter -> Right Click
+      { start: 2300, end: 2560, stepMs: 0 },
+      { start: 2560, end: 2640, stepMs: 40 }, // Col W
+      { start: 2640, end: 2800, stepMs: 0 },
+      { start: 2800, end: 2880, stepMs: 40 }, // Row M -> Space direct
+      { start: 2880, end: 3020, stepMs: 0 },
+      { start: 3020, end: 3500, stepMs: 35 }, // Glide + right-click ripple + context menu pop
+      { start: 3500, end: 4160, stepMs: 0 }, // Read context menu on Task 2
+
+      // Scene 3: Two-Phase Drag with Space Direct (C -> M -> Space, then 1-key T -> Space!)
+      { start: 4160, end: 4240, stepMs: 40 },
+      { start: 4240, end: 4340, stepMs: 0 },
+      { start: 4340, end: 4420, stepMs: 40 }, // Enter -> Drag · Start
+      { start: 4420, end: 4680, stepMs: 0 },
+      { start: 4680, end: 4760, stepMs: 40 }, // Col C
+      { start: 4760, end: 4920, stepMs: 0 },
+      { start: 4920, end: 5000, stepMs: 40 }, // Row M
+      { start: 5000, end: 5140, stepMs: 0 }, // Brief flash -> Space skips 3x5
+      { start: 5140, end: 5240, stepMs: 50 }, // Space -> Drag · End + dashed line
+      { start: 5240, end: 5540, stepMs: 0 },
+      { start: 5540, end: 5620, stepMs: 40 }, // Single Col T -> dashed line snaps into Done!
+      { start: 5620, end: 5860, stepMs: 0 }, // Hold 1-key column locked on Done
+      { start: 5860, end: 6460, stepMs: 35 }, // Space direct -> glide + grab + drag + drop ripple
+      { start: 6460, end: 6780, stepMs: 0 }, // Hold final completed workspace
+      { start: 6780, end: 6900, stepMs: 40 }, // Clean loop fade
     ];
 
     const frames: Array<{ t: number; d: number }> = [];
@@ -141,6 +170,7 @@
 
     let task1Done = false;
     let task1Flash = 0;
+    let contextMenuOpacity = 0;
     let cardState: "todo" | "dragging" | "done" = "todo";
     let dragGhostPos: Point | null = null;
     let doneFlash = 0;
@@ -149,27 +179,29 @@
     let hudKeys: Array<{ label: string; fresh: boolean }> = [];
     let resetVeilOpacity = 0;
 
-    // --- Scene 1: Precision Left Click (0 .. 2240ms) ---
-    if (t >= 260 && t < 1310) {
+    // =====================================================================
+    // Scene 1: Precision Left Click on small checkbox (0 .. 2040ms)
+    // =====================================================================
+    if (t >= 220 && t < 1250) {
       activeAction = "left";
-      if (t < 330) {
-        overlayOpacity = easeOutCubic((t - 260) / 70);
-      } else if (t >= 1240) {
-        overlayOpacity = 1 - easeOutCubic((t - 1240) / 70);
+      if (t < 290) {
+        overlayOpacity = easeOutCubic((t - 220) / 70);
+      } else if (t >= 1180) {
+        overlayOpacity = 1 - easeOutCubic((t - 1180) / 70);
       } else {
         overlayOpacity = 1;
       }
 
-      if (t < 680) {
+      if (t < 640) {
         runtime = clickStates[0];
         displayRegion = clickStates[0].region;
         hudPhase = "Layer 1 · Col";
-        hudKeys = [{ label: "⌘ ;", fresh: t < 380 }];
+        hudKeys = [{ label: "⌘ ;", fresh: t < 340 }];
         actionHintText = "Left Click";
-        actionHintOpacity = t < 560 ? 1 : 1 - easeOutCubic((t - 560) / 110);
-      } else if (t < 940) {
+        actionHintOpacity = t < 520 ? 1 : 1 - easeOutCubic((t - 520) / 110);
+      } else if (t < 880) {
         runtime = clickStates[1];
-        const p = clamp((t - 680) / 80, 0, 1);
+        const p = clamp((t - 640) / 80, 0, 1);
         displayRegion = interpolateRegion(
           clickStates[0].region,
           clickStates[1].region,
@@ -178,11 +210,11 @@
         hudPhase = "Layer 1 · Row";
         hudKeys = [
           { label: "⌘ ;", fresh: false },
-          { label: fmtKey(clickPlan.keys[0]), fresh: t < 800 },
+          { label: fmtKey(clickPlan.keys[0]), fresh: t < 760 },
         ];
-      } else if (t < 1240) {
+      } else if (t < 1180) {
         runtime = clickStates[2];
-        const p = clamp((t - 940) / 80, 0, 1);
+        const p = clamp((t - 880) / 80, 0, 1);
         displayRegion = interpolateRegion(
           clickStates[1].region,
           clickStates[2].region,
@@ -192,7 +224,7 @@
         hudKeys = [
           { label: "⌘ ;", fresh: false },
           { label: fmtKey(clickPlan.keys[0]), fresh: false },
-          { label: fmtKey(clickPlan.keys[1]), fresh: t < 1060 },
+          { label: fmtKey(clickPlan.keys[1]), fresh: t < 1000 },
         ];
       } else {
         runtime = clickStates[2];
@@ -207,8 +239,8 @@
       }
     }
 
-    if (t >= 1260 && t < 2240) {
-      const moveP = clamp((t - 1260) / 230, 0, 1);
+    if (t >= 1200 && t < 2040) {
+      const moveP = clamp((t - 1200) / 210, 0, 1);
       pointerPos = sampleCurvedPath(
         IDLE_POINTER,
         clickPlan.landingPoint,
@@ -220,58 +252,166 @@
         { label: "⌘ ;", fresh: false },
         { label: fmtKey(clickPlan.keys[0]), fresh: false },
         { label: fmtKey(clickPlan.keys[1]), fresh: false },
-        { label: fmtKey(clickPlan.keys[2] ?? "Space"), fresh: t < 1400 },
+        { label: fmtKey(clickPlan.keys[2] ?? "Space"), fresh: t < 1340 },
       ];
     }
-    if (t >= 1490 && t < 1750) {
+    if (t >= 1410 && t < 1650) {
       ripple = {
         x: clickPlan.landingPoint.x,
         y: clickPlan.landingPoint.y,
-        progress: clamp((t - 1490) / 260, 0, 1),
+        progress: clamp((t - 1410) / 240, 0, 1),
       };
     }
-    if (t >= 1490 && t < 5350) {
+    if (t >= 1410 && t < 6850) {
       task1Done = true;
-      task1Flash = clamp(1 - (t - 1490) / 260, 0, 1);
+      task1Flash = clamp(1 - (t - 1410) / 240, 0, 1);
     }
 
-    if (t >= 2240 && t < 4240) {
+    if (t >= 2040 && t < 3040) {
       pointerPos = clickPlan.landingPoint;
     }
 
-    // --- Scene 2: Two-Phase Drag (2240 .. 5400ms) ---
-    if (t >= 2240 && t < 4290) {
-      if (t < 2310) {
-        overlayOpacity = easeOutCubic((t - 2240) / 70);
-      } else if (t >= 4220) {
-        overlayOpacity = 1 - easeOutCubic((t - 4220) / 70);
+    // =====================================================================
+    // Scene 2: Right-Click Todo -> Context Menu (2040 .. 4160ms)
+    // =====================================================================
+    if (t >= 2040 && t < 3090) {
+      if (t < 2110) {
+        overlayOpacity = easeOutCubic((t - 2040) / 70);
+      } else if (t >= 3020) {
+        overlayOpacity = 1 - easeOutCubic((t - 3020) / 70);
       } else {
         overlayOpacity = 1;
       }
 
-      if (t < 2440) {
+      if (t < 2220) {
+        activeAction = "left";
+        runtime = rightClickStates[0];
+        displayRegion = rightClickStates[0].region;
+        actionHintText = "Left Click";
+        actionHintOpacity = 1;
+        hudPhase = "Activate";
+        hudKeys = [{ label: "⌘ ;", fresh: t < 2140 }];
+      } else if (t < 2560) {
+        activeAction = "right";
+        runtime = rightClickStates[0];
+        displayRegion = rightClickStates[0].region;
+        actionHintText = "Right Click";
+        actionHintOpacity = t < 2460 ? 1 : 1 - easeOutCubic((t - 2460) / 100);
+        hudPhase = "Mode · Right";
+        hudKeys = [
+          { label: "⌘ ;", fresh: false },
+          { label: "Enter", fresh: t < 2340 },
+        ];
+      } else if (t < 2800) {
+        activeAction = "right";
+        runtime = rightClickStates[1];
+        const p = clamp((t - 2560) / 80, 0, 1);
+        displayRegion = interpolateRegion(
+          rightClickStates[0].region,
+          rightClickStates[1].region,
+          p,
+        );
+        hudPhase = "Right · Col";
+        hudKeys = [
+          { label: "Enter", fresh: false },
+          { label: fmtKey(rightClickPlan.keys[0]), fresh: t < 2680 },
+        ];
+      } else if (t < 3020) {
+        activeAction = "right";
+        runtime = rightClickStates[2];
+        const p = clamp((t - 2800) / 80, 0, 1);
+        displayRegion = interpolateRegion(
+          rightClickStates[1].region,
+          rightClickStates[2].region,
+          p,
+        );
+        hudPhase = "Space · Direct";
+        hudKeys = [
+          { label: "Enter", fresh: false },
+          { label: fmtKey(rightClickPlan.keys[0]), fresh: false },
+          { label: fmtKey(rightClickPlan.keys[1]), fresh: t < 2920 },
+        ];
+      } else {
+        activeAction = "right";
+        runtime = rightClickStates[2];
+        displayRegion = rightClickStates[2].region;
+        hudPhase = "Right Click";
+        hudKeys = [
+          { label: fmtKey(rightClickPlan.keys[0]), fresh: false },
+          { label: fmtKey(rightClickPlan.keys[1]), fresh: false },
+          { label: "Space", fresh: true },
+        ];
+      }
+    }
+
+    if (t >= 3040 && t < 4160) {
+      activeAction = "right";
+      const moveP = clamp((t - 3040) / 190, 0, 1);
+      pointerPos = sampleCurvedPath(
+        clickPlan.landingPoint,
+        rightClickPlan.landingPoint,
+        moveP,
+        { curveSpread: 0.1, bendSign: 1 },
+      );
+      hudPhase = "Context Menu";
+      hudKeys = [
+        { label: fmtKey(rightClickPlan.keys[0]), fresh: false },
+        { label: fmtKey(rightClickPlan.keys[1]), fresh: false },
+        { label: "Space", fresh: t < 3180 },
+      ];
+    }
+    if (t >= 3230 && t < 3470) {
+      ripple = {
+        x: rightClickPlan.landingPoint.x,
+        y: rightClickPlan.landingPoint.y,
+        progress: clamp((t - 3230) / 240, 0, 1),
+      };
+    }
+    if (t >= 3230 && t < 4160) {
+      contextMenuOpacity = clamp((t - 3230) / 110, 0, 1);
+    }
+
+    if (t >= 4160 && t < 5880) {
+      pointerPos = rightClickPlan.landingPoint;
+    }
+
+    // =====================================================================
+    // Scene 3: Two-Phase Drag with Space Direct (4160 .. 6900ms)
+    //   Start: C -> M -> Space (large card skips 3x5)
+    //   End:   T -> Space (1-key column direct into huge Done drop zone!)
+    // =====================================================================
+    if (t >= 4160 && t < 5930) {
+      if (t < 4230) {
+        overlayOpacity = easeOutCubic((t - 4160) / 70);
+      } else if (t >= 5860) {
+        overlayOpacity = 1 - easeOutCubic((t - 5860) / 70);
+      } else {
+        overlayOpacity = 1;
+      }
+
+      if (t < 4340) {
         activeAction = "left";
         runtime = dragStartStates[0];
         displayRegion = dragStartStates[0].region;
         actionHintText = "Left Click";
         actionHintOpacity = 1;
         hudPhase = "Activate";
-        hudKeys = [{ label: "⌘ ;", fresh: t < 2350 }];
-      } else if (t < 2800) {
+        hudKeys = [{ label: "⌘ ;", fresh: t < 4260 }];
+      } else if (t < 4680) {
         activeAction = "drag";
         runtime = dragStartStates[0];
         displayRegion = dragStartStates[0].region;
         actionHintText = "Drag · Start";
-        actionHintOpacity = t < 2700 ? 1 : 1 - easeOutCubic((t - 2700) / 100);
+        actionHintOpacity = t < 4580 ? 1 : 1 - easeOutCubic((t - 4580) / 100);
         hudPhase = "Mode · Drag";
         hudKeys = [
           { label: "⌘ ;", fresh: false },
-          { label: "Enter", fresh: t < 2560 },
+          { label: "Enter", fresh: t < 4460 },
         ];
-      } else if (t < 3040) {
+      } else if (t < 4920) {
         activeAction = "drag";
         runtime = dragStartStates[1];
-        const p = clamp((t - 2800) / 80, 0, 1);
+        const p = clamp((t - 4680) / 80, 0, 1);
         displayRegion = interpolateRegion(
           dragStartStates[0].region,
           dragStartStates[1].region,
@@ -280,91 +420,73 @@
         hudPhase = "Drag Start · Col";
         hudKeys = [
           { label: "Enter", fresh: false },
-          { label: fmtKey(dragStartPlan.keys[0]), fresh: t < 2920 },
+          { label: fmtKey(dragStartPlan.keys[0]), fresh: t < 4800 },
         ];
-      } else if (t < 3300) {
+      } else if (t < 5140) {
         activeAction = "drag";
         runtime = dragStartStates[2];
-        const p = clamp((t - 3040) / 80, 0, 1);
+        const p = clamp((t - 4920) / 80, 0, 1);
         displayRegion = interpolateRegion(
           dragStartStates[1].region,
           dragStartStates[2].region,
           p,
         );
-        hudPhase = "Drag Start · Row";
+        hudPhase = "Card · Space Direct";
         hudKeys = [
-          { label: "Enter", fresh: false },
           { label: fmtKey(dragStartPlan.keys[0]), fresh: false },
-          { label: fmtKey(dragStartPlan.keys[1]), fresh: t < 3160 },
+          { label: fmtKey(dragStartPlan.keys[1]), fresh: t < 5040 },
         ];
-      } else if (t < 3720) {
+      } else if (t < 5540) {
         activeAction = "drag";
         dragStartPoint = dragStartPlan.landingPoint;
         runtime = dragEndStates[0];
-        const p = clamp((t - 3300) / 90, 0, 1);
+        const p = clamp((t - 5140) / 90, 0, 1);
         displayRegion = interpolateRegion(
           dragStartStates[2].region,
           dragEndStates[0].region,
           p,
         );
         actionHintText = "Drag · End";
-        actionHintOpacity = t < 3620 ? 1 : 1 - easeOutCubic((t - 3620) / 100);
+        actionHintOpacity = t < 5440 ? 1 : 1 - easeOutCubic((t - 5440) / 100);
         hudPhase = "Drag · Phase 2";
         hudKeys = [
           { label: fmtKey(dragStartPlan.keys[0]), fresh: false },
           { label: fmtKey(dragStartPlan.keys[1]), fresh: false },
-          { label: "Space", fresh: t < 3420 },
+          { label: "Space", fresh: t < 5280 },
         ];
-      } else if (t < 3960) {
+      } else if (t < 5860) {
         activeAction = "drag";
         dragStartPoint = dragStartPlan.landingPoint;
         runtime = dragEndStates[1];
-        const p = clamp((t - 3720) / 80, 0, 1);
+        const p = clamp((t - 5540) / 80, 0, 1);
         displayRegion = interpolateRegion(
           dragEndStates[0].region,
           dragEndStates[1].region,
           p,
         );
-        hudPhase = "Drag End · Col";
+        hudPhase = "1-Key · Space Direct";
         hudKeys = [
           { label: "Space", fresh: false },
-          { label: fmtKey(dragEndPlan.keys[0]), fresh: t < 3840 },
-        ];
-      } else if (t < 4220) {
-        activeAction = "drag";
-        dragStartPoint = dragStartPlan.landingPoint;
-        runtime = dragEndStates[2];
-        const p = clamp((t - 3960) / 80, 0, 1);
-        displayRegion = interpolateRegion(
-          dragEndStates[1].region,
-          dragEndStates[2].region,
-          p,
-        );
-        hudPhase = "Drag End · Row";
-        hudKeys = [
-          { label: "Space", fresh: false },
-          { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
-          { label: fmtKey(dragEndPlan.keys[1]), fresh: t < 4080 },
+          { label: fmtKey(dragEndPlan.keys[0]), fresh: t < 5660 },
         ];
       } else {
         activeAction = "drag";
         dragStartPoint = dragStartPlan.landingPoint;
-        runtime = dragEndStates[2];
-        displayRegion = dragEndStates[2].region;
-        hudPhase = "Drag";
+        runtime = dragEndStates[1];
+        displayRegion = dragEndStates[1].region;
+        hudPhase = "Drop · Direct";
         hudKeys = [
           { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
-          { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
           { label: "Space", fresh: true },
         ];
       }
     }
 
-    if (t >= 4240 && t < 4390) {
+    if (t >= 5880 && t < 6020) {
       activeAction = "drag";
-      const p = clamp((t - 4240) / 150, 0, 1);
+      const p = clamp((t - 5880) / 140, 0, 1);
       pointerPos = sampleCurvedPath(
-        clickPlan.landingPoint,
+        rightClickPlan.landingPoint,
         dragStartPlan.landingPoint,
         p,
         { curveSpread: 0.08, bendSign: -1 },
@@ -372,15 +494,14 @@
       hudPhase = "Dragging";
       hudKeys = [
         { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
-        { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
-        { label: "Space", fresh: t < 4340 },
+        { label: "Space", fresh: t < 5980 },
       ];
-    } else if (t >= 4390 && t < 4650) {
+    } else if (t >= 6020 && t < 6260) {
       activeAction = "drag";
-      const p = clamp((t - 4390) / 260, 0, 1);
+      const p = clamp((t - 6020) / 240, 0, 1);
       pointerPos = sampleCurvedPath(
         dragStartPlan.landingPoint,
-        dragEndPlan.landingPoint,
+        dragEndLanding,
         p,
         { curveSpread: 0.12, bendSign: -1 },
       );
@@ -390,31 +511,29 @@
       hudPhase = "Dragging";
       hudKeys = [
         { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
-        { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
         { label: "Space", fresh: false },
       ];
-    } else if (t >= 4650) {
+    } else if (t >= 6260) {
       activeAction = "drag";
-      pointerPos = dragEndPlan.landingPoint;
+      pointerPos = dragEndLanding;
       cardState = "done";
-      doneFlash = clamp(1 - (t - 4650) / 260, 0, 1);
-      hudPhase = "Dropped";
+      doneFlash = clamp(1 - (t - 6260) / 240, 0, 1);
+      hudPhase = "Dropped in Done";
       hudKeys = [
         { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
-        { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
         { label: "Space", fresh: false },
       ];
-      if (t < 4890) {
+      if (t < 6460) {
         ripple = {
-          x: dragEndPlan.landingPoint.x,
-          y: dragEndPlan.landingPoint.y,
-          progress: clamp((t - 4650) / 240, 0, 1),
+          x: dragEndLanding.x,
+          y: dragEndLanding.y,
+          progress: clamp((t - 6260) / 200, 0, 1),
         };
       }
     }
 
-    if (t >= 5280) {
-      resetVeilOpacity = easeInOutCubic((t - 5280) / 120) * 0.75;
+    if (t >= 6780) {
+      resetVeilOpacity = easeInOutCubic((t - 6780) / 120) * 0.78;
     }
 
     return {
@@ -430,6 +549,7 @@
       ripple,
       task1Done,
       task1Flash,
+      contextMenuOpacity,
       cardState,
       dragGhostPos,
       doneFlash,
@@ -447,7 +567,7 @@
   <!-- Architectural Drafting Paper Grid -->
   <div
     class="pointer-events-none absolute inset-0"
-    style="background-image:linear-gradient(to right, rgba(0,0,0,0.036) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.036) 1px, transparent 1px);background-size:48px 48px;"
+    style="background-image:linear-gradient(to right, rgba(0,0,0,0.034) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.034) 1px, transparent 1px);background-size:48px 48px;"
   ></div>
 
   <!-- Top Light System Menu Bar -->
@@ -508,23 +628,27 @@
       <span class="text-[#7a7a7a]">Edit</span>
       <span class="text-[#7a7a7a]">Workspace</span>
     </div>
-    <div class="flex items-center gap-3 text-[11px] text-[#666666]">
-      <span
-        class="inline-flex items-center gap-1.5 rounded-[3px] border border-[#d4d4d4] bg-[#ffffff] px-2.5 py-0.5 font-mono text-[10px] text-[#333333]"
-      >
+    <div class="flex items-center gap-3.5 font-mono text-[11px] text-[#666666]">
+      <span class="inline-flex items-center gap-1.5 text-[#333333]">
         <span
           class="h-1.5 w-1.5 rounded-full"
           style={`background:${scene.runtime ? "#222222" : "#b5b5b5"};`}
         ></span>
-        <span>{scene.activeAction === "drag" ? "Drag" : "Left Click"}</span>
+        <span>
+          {scene.activeAction === "drag"
+            ? "Drag"
+            : scene.activeAction === "right"
+              ? "Right Click"
+              : "Left Click"}
+        </span>
       </span>
-      <span class="font-mono text-[#777777]">09:41</span>
+      <span class="text-[#777777]">09:41</span>
     </div>
   </div>
 
-  <!-- Centered Light Minimalist Desktop App Window -->
+  <!-- Centered Light Minimalist Desktop App Window (clean hairlines, minimal nesting) -->
   <div
-    class="absolute overflow-hidden rounded-[8px] border border-[#cccccc] bg-[#ffffff] text-[#2c2c2c] shadow-[0_20px_50px_rgba(0,0,0,0.08)]"
+    class="absolute overflow-hidden rounded-[8px] border border-[#cccccc] bg-[#ffffff] text-[#2c2c2c] shadow-[0_18px_46px_rgba(0,0,0,0.08)]"
     style="left:76px;top:64px;width:1048px;height:520px;"
   >
     <!-- Window Titlebar -->
@@ -540,24 +664,16 @@
         <span class="text-[14px] font-medium tracking-tight text-[#222222]">
           Clickey Workspace
         </span>
-        <span
-          class="rounded-[3px] border border-[#dcdcdc] bg-[#ffffff] px-2 py-0.5 font-mono text-[10px] text-[#777777]"
-        >
-          main
-        </span>
+        <span class="font-mono text-[11px] text-[#888888]">main</span>
       </div>
 
-      <div class="flex items-center gap-2.5 font-mono text-[11px]">
+      <div class="flex items-center gap-4 font-mono text-[11px] text-[#666666]">
+        <span>15×15 Combo → 3×5 Fine</span>
         <span
-          class="rounded-[3px] border border-[#e0e0e0] bg-[#ffffff] px-2.5 py-1 text-[#666666]"
-        >
-          15×15 Combo → 3×5 Fine
-        </span>
-        <span
-          class="rounded-[3px] border px-2.5 py-1 font-medium"
+          class="rounded-[3px] px-2 py-0.5 font-medium"
           style={scene.task1Done && scene.cardState === "done"
-            ? "border-color:#333333;background:#333333;color:#ffffff;"
-            : "border-color:#d4d4d4;background:#f2f2f2;color:#444444;"}
+            ? "background:#2c2c2c;color:#ffffff;"
+            : "background:#efefef;color:#444444;"}
         >
           {scene.task1Done && scene.cardState === "done"
             ? "2 / 2 Done"
@@ -570,12 +686,14 @@
 
     <!-- Workspace Interior -->
     <div class="relative h-[472px] w-full">
-      <!-- Left Pane: Tasks -->
+      <!-- Left Pane: Hairline-Divided Checklist -->
       <div
-        class="absolute border-r border-[#e8e8e8] p-6"
+        class="absolute border-r border-[#eaeaea] px-6 py-5"
         style="left:0;top:0;width:430px;height:472px;"
       >
-        <div class="mb-4 flex items-center justify-between">
+        <div
+          class="mb-2 flex items-center justify-between border-b border-[#ececec] pb-2.5"
+        >
           <span
             class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#777777]"
           >
@@ -584,19 +702,17 @@
           <span class="font-mono text-[11px] text-[#999999]">3 items</span>
         </div>
 
-        <div class="space-y-3">
-          <!-- Task 1: Center aligns with TASK1_TARGET (265, 199) -->
+        <div class="divide-y divide-[#efefef]">
+          <!-- Task 1: Small checkbox at (118, 204) -->
           <div
-            class="flex h-[58px] items-center gap-3.5 rounded-[5px] border px-4"
-            style={scene.task1Done
-              ? `border-color:${scene.task1Flash > 0.1 ? "#333333" : "#cccccc"};background:${scene.task1Flash > 0.1 ? "#eaeaea" : "#f4f4f4"};`
-              : "border-color:#dfdfdf;background:#fafafa;"}
+            class="flex h-[64px] items-center gap-3.5 px-2"
+            style={scene.task1Flash > 0.1 ? "background:#efefef;" : ""}
           >
             <div
               class="flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border text-[12px] font-bold"
               style={scene.task1Done
                 ? "border-color:#2c2c2c;background:#2c2c2c;color:#ffffff;"
-                : "border-color:#bbbbbb;background:#ffffff;color:transparent;"}
+                : "border-color:#b5b5b5;background:#ffffff;color:transparent;"}
             >
               ✓
             </div>
@@ -604,41 +720,42 @@
               <div
                 class="text-[14px] font-medium"
                 style={scene.task1Done
-                  ? "color:#777777;text-decoration:line-through;"
+                  ? "color:#888888;text-decoration:line-through;"
                   : "color:#222222;"}
               >
                 Approve PR #42 — Grid Engine
               </div>
               <div class="font-mono text-[11px] text-[#888888]">
-                3 keystrokes · precision left click
+                3 keys · precision checkbox click
               </div>
             </div>
           </div>
 
+          <!-- Task 2: Center at (276, 268) for Right-Click context menu -->
           <div
-            class="flex h-[58px] items-center gap-3.5 rounded-[5px] border border-[#e6e6e6] bg-[#fcfcfc] px-4"
+            class="flex h-[64px] items-center gap-3.5 px-2"
+            style={scene.contextMenuOpacity > 0.05 ? "background:#f4f4f4;" : ""}
           >
             <div
               class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
             ></div>
             <div>
-              <div class="text-[14px] font-normal text-[#3c3c3c]">
+              <div class="text-[14px] font-medium text-[#2c2c2c]">
                 Review overlay contrast presets
               </div>
-              <div class="font-mono text-[11px] text-[#999999]">
-                UI · Appearance
+              <div class="font-mono text-[11px] text-[#888888]">
+                right click · context menu
               </div>
             </div>
           </div>
 
-          <div
-            class="flex h-[58px] items-center gap-3.5 rounded-[5px] border border-[#e6e6e6] bg-[#fcfcfc] px-4"
-          >
+          <!-- Task 3 -->
+          <div class="flex h-[64px] items-center gap-3.5 px-2">
             <div
               class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
             ></div>
             <div>
-              <div class="text-[14px] font-normal text-[#3c3c3c]">
+              <div class="text-[14px] font-normal text-[#444444]">
                 Verify macOS & Wayland builds
               </div>
               <div class="font-mono text-[11px] text-[#999999]">
@@ -648,120 +765,133 @@
           </div>
         </div>
 
-        <!-- Compact Quiet Spec Card -->
+        <!-- Quiet Footer Metadata -->
         <div
-          class="mt-6 rounded-[5px] border border-[#e5e5e5] bg-[#f7f7f7] px-4 py-3 text-[12px] text-[#666666]"
+          class="mt-10 flex items-center justify-between border-t border-[#efefef] pt-4 font-mono text-[11px] text-[#888888]"
         >
-          <div class="flex items-center justify-between">
-            <span class="font-medium text-[#2c2c2c]">Smooth Move</span>
-            <span class="font-mono text-[11px] text-[#444444]">220 ms</span>
-          </div>
-          <div class="mt-1 text-[11px] text-[#888888]">
-            Natural curved pointer motion with layered precision.
-          </div>
+          <span>Smooth Move · 220 ms</span>
+          <span>Space = Direct</span>
         </div>
       </div>
 
-      <!-- Right Pane: Two-Column Monochrome Kanban Board -->
+      <!-- Right Pane: Two-Column Clean Kanban Board (zero double-nested boxes) -->
       <div
-        class="absolute grid grid-cols-2 gap-5 p-6"
+        class="absolute grid grid-cols-2 gap-6 px-6 py-5"
         style="left:430px;top:0;width:618px;height:472px;"
       >
-        <!-- In Progress Column (card center aligns with DRAG_CARD_TARGET 678, 248) -->
-        <div
-          class="flex flex-col rounded-[6px] border border-[#e4e4e4] bg-[#f6f6f6] p-4"
-        >
-          <div class="mb-4 flex items-center justify-between">
+        <!-- In Progress Column -->
+        <div class="flex flex-col">
+          <div
+            class="mb-4 flex items-center justify-between border-b border-[#ececec] pb-2.5"
+          >
             <span
               class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#777777]"
             >
               In Progress
             </span>
-            <span
-              class="rounded-[3px] bg-[#e5e5e5] px-2 py-0.5 font-mono text-[11px] text-[#555555]"
-            >
+            <span class="font-mono text-[11px] text-[#888888]">
               {scene.cardState === "todo" ? "1" : "0"}
             </span>
           </div>
 
           {#if scene.cardState === "todo"}
             <div
-              class="rounded-[5px] border border-[#c6c6c6] bg-[#ffffff] p-4 shadow-[0_4px_14px_rgba(0,0,0,0.05)]"
+              class="rounded-[5px] border border-[#c6c6c6] bg-[#fafafa] p-4 shadow-[0_3px_10px_rgba(0,0,0,0.04)]"
             >
-              <div class="flex items-center justify-between">
-                <span
-                  class="rounded-[2px] bg-[#eeeeee] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-[#555555]"
-                >
-                  DRAG TARGET
-                </span>
-                <span class="font-mono text-[11px] text-[#999999]">#12</span>
+              <div
+                class="flex items-center justify-between font-mono text-[10px] text-[#777777]"
+              >
+                <span>DRAG · SPACE DIRECT</span>
+                <span>#12</span>
               </div>
-              <div class="mt-3 text-[15px] font-medium text-[#222222]">
+              <div class="mt-2.5 text-[15px] font-medium text-[#222222]">
                 Ship v1.2 Release
               </div>
               <p class="mt-1.5 text-[12px] leading-relaxed text-[#666666]">
-                Two-phase drag without touching the mouse.
+                Large target — skip 3×5 with Space.
               </p>
             </div>
           {:else}
             <div
-              class="flex h-[132px] items-center justify-center rounded-[5px] border border-dashed border-[#d0d0d0] font-mono text-[12px] text-[#999999]"
+              class="flex h-[132px] items-center justify-center font-mono text-[12px] text-[#b0b0b0]"
             >
-              {scene.cardState === "dragging" ? "Dragging..." : "Moved to Done"}
+              {scene.cardState === "dragging" ? "Dragging..." : "—"}
             </div>
           {/if}
         </div>
 
-        <!-- Done Column (drop center aligns with DONE_DROP_TARGET 965, 252) -->
-        <div
-          class="flex flex-col rounded-[6px] border p-4"
-          style={scene.cardState === "done"
-            ? `border-color:${scene.doneFlash > 0.1 ? "#333333" : "#bcbcbc"};background:${scene.doneFlash > 0.1 ? "#eaeaea" : "#f2f2f2"};`
-            : "border-style:dashed;border-color:#cccccc;background:#fafafa;"}
-        >
-          <div class="mb-4 flex items-center justify-between">
+        <!-- Done Column (single clean dashed drop area, center around y=338 for 1-key T + Space!) -->
+        <div class="flex flex-col">
+          <div
+            class="mb-4 flex items-center justify-between border-b border-[#ececec] pb-2.5"
+          >
             <span
               class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#444444]"
             >
               Done
             </span>
-            <span
-              class="rounded-[3px] bg-[#e5e5e5] px-2 py-0.5 font-mono text-[11px] text-[#333333]"
-            >
+            <span class="font-mono text-[11px] text-[#555555]">
               {scene.cardState === "done" ? "1" : "0"}
             </span>
           </div>
 
-          {#if scene.cardState === "done"}
-            <div
-              class="rounded-[5px] border border-[#999999] bg-[#ffffff] p-4 shadow-[0_6px_18px_rgba(0,0,0,0.06)]"
-            >
-              <div class="flex items-center justify-between">
-                <span
-                  class="rounded-[2px] bg-[#2c2c2c] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-[#ffffff]"
-                >
-                  DONE ✓
-                </span>
-                <span class="font-mono text-[11px] text-[#777777]">#12</span>
+          <div
+            class="flex flex-1 flex-col rounded-[5px] border p-4"
+            style={scene.cardState === "done"
+              ? `border-color:${scene.doneFlash > 0.1 ? "#2c2c2c" : "#b8b8b8"};background:${scene.doneFlash > 0.1 ? "#ececec" : "#f7f7f7"};`
+              : "border-style:dashed;border-color:#cccccc;background:#fcfcfc;align-items:center;justify-content:center;"}
+          >
+            {#if scene.cardState === "done"}
+              <div
+                class="flex items-center justify-between font-mono text-[10px] text-[#555555]"
+              >
+                <span class="font-semibold text-[#222222]">DONE ✓</span>
+                <span>#12</span>
               </div>
-              <div class="mt-3 text-[15px] font-medium text-[#222222]">
+              <div class="mt-2.5 text-[15px] font-medium text-[#222222]">
                 Ship v1.2 Release
               </div>
               <p class="mt-1.5 text-[12px] leading-relaxed text-[#666666]">
-                Dropped cleanly via two-phase drag.
+                Dropped via 1-key T + Space.
               </p>
-            </div>
-          {:else}
-            <div
-              class="flex h-[132px] items-center justify-center rounded-[5px] border border-dashed border-[#d6d6d6] font-mono text-[12px] text-[#888888]"
-            >
-              Drop Zone
-            </div>
-          {/if}
+            {:else}
+              <span class="font-mono text-[12px] text-[#888888]">
+                Drop Zone
+              </span>
+            {/if}
+          </div>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- Right-Click Context Menu Popup on Task 2 -->
+  {#if scene.contextMenuOpacity > 0.01}
+    <div
+      class="pointer-events-none absolute z-20 w-[184px] overflow-hidden rounded-[5px] border border-[#c6c6c6] bg-[#ffffff] p-1 text-[12px] text-[#2c2c2c] shadow-[0_14px_34px_rgba(0,0,0,0.14)]"
+      style={`left:${rightClickPlan.landingPoint.x + 8}px;top:${rightClickPlan.landingPoint.y + 6}px;opacity:${scene.contextMenuOpacity};transform:scale(${0.96 + scene.contextMenuOpacity * 0.04});transform-origin:top left;`}
+    >
+      <div
+        class="flex items-center justify-between rounded-[3px] bg-[#efefef] px-2.5 py-1.5 font-medium text-[#222222]"
+      >
+        <span>Pin to top</span>
+        <span class="font-mono text-[10px] text-[#666666]">★</span>
+      </div>
+      <div
+        class="flex items-center justify-between px-2.5 py-1.5 text-[#444444]"
+      >
+        <span>Mark done</span>
+        <span class="font-mono text-[10px] text-[#888888]">✓</span>
+      </div>
+      <div class="my-1 border-t border-[#eaeaea]"></div>
+      <div
+        class="flex items-center justify-between px-2.5 py-1.5 text-[#888888]"
+      >
+        <span>Archive</span>
+        <span class="font-mono text-[10px]">⌫</span>
+      </div>
+    </div>
+  {/if}
 
   <!-- Floating Lifted Card During Active Drag -->
   {#if scene.dragGhostPos}
@@ -769,13 +899,11 @@
       class="pointer-events-none absolute z-20 w-[240px] rounded-[5px] border border-[#777777] bg-[#ffffff] p-3.5 text-[#222222] shadow-[0_22px_46px_rgba(0,0,0,0.18)]"
       style={`left:${scene.dragGhostPos.x}px;top:${scene.dragGhostPos.y}px;transform:translate(-50%,-50%) rotate(1.4deg) scale(1.03);`}
     >
-      <div class="flex items-center justify-between">
-        <span
-          class="font-mono text-[10px] font-medium tracking-wider text-[#666666]"
-        >
-          DRAGGING
-        </span>
-        <span class="font-mono text-[10px] text-[#999999]">#12</span>
+      <div
+        class="flex items-center justify-between font-mono text-[10px] text-[#666666]"
+      >
+        <span>DRAGGING</span>
+        <span>#12</span>
       </div>
       <div class="mt-1.5 text-[14px] font-medium">Ship v1.2 Release</div>
     </div>
@@ -834,7 +962,7 @@
     class="pointer-events-none absolute bottom-[18px] left-1/2 z-50 -translate-x-1/2"
   >
     <div
-      class="flex items-center gap-3.5 rounded-[6px] border border-[#c8c8c8] px-4 py-2 text-[#2c2c2c] shadow-[0_10px_28px_rgba(0,0,0,0.12)]"
+      class="flex items-center gap-3.5 rounded-[5px] border border-[#c8c8c8] px-4 py-2 text-[#2c2c2c] shadow-[0_10px_28px_rgba(0,0,0,0.12)]"
       style="background:rgba(250,250,250,0.96);"
     >
       <div class="flex items-center gap-2 border-r border-[#dcdcdc] pr-3">

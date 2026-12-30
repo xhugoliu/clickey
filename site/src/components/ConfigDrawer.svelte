@@ -170,62 +170,60 @@
       </label>
     </div>
 
-    <!-- Toggles -->
-    <div class="space-y-1.5">
+    <!-- Toggles (hairline divided, no nested sub-boxes) -->
+    <div>
       <div
         class="mb-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-quiet)]"
       >
         {t("config.optionsLabel")}
       </div>
 
-      <label
-        class="flex cursor-pointer items-center justify-between rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)] px-3 py-2"
+      <div
+        class="divide-y divide-[var(--line-soft)] border-y border-[var(--line-soft)]"
       >
-        <span class="text-xs text-[var(--ink-secondary)]">
-          {t("config.showGrid")}
-        </span>
-        <input
-          type="checkbox"
-          checked={config.overlay.showGrid}
-          onchange={(event) =>
-            onToggleGrid((event.currentTarget as HTMLInputElement).checked)}
-          class="h-3.5 w-3.5 accent-[#444444]"
-        />
-      </label>
+        <label class="flex cursor-pointer items-center justify-between py-2">
+          <span class="text-xs text-[var(--ink-secondary)]">
+            {t("config.showGrid")}
+          </span>
+          <input
+            type="checkbox"
+            checked={config.overlay.showGrid}
+            onchange={(event) =>
+              onToggleGrid((event.currentTarget as HTMLInputElement).checked)}
+            class="h-3.5 w-3.5 accent-[#444444]"
+          />
+        </label>
 
-      <label
-        class="flex cursor-pointer items-center justify-between rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)] px-3 py-2"
-      >
-        <span class="text-xs text-[var(--ink-secondary)]">
-          {t("config.showDiagonals")}
-        </span>
-        <input
-          type="checkbox"
-          checked={config.overlay.showDiagonals}
-          onchange={(event) =>
-            onToggleDiagonals(
-              (event.currentTarget as HTMLInputElement).checked,
-            )}
-          class="h-3.5 w-3.5 accent-[#444444]"
-        />
-      </label>
+        <label class="flex cursor-pointer items-center justify-between py-2">
+          <span class="text-xs text-[var(--ink-secondary)]">
+            {t("config.showDiagonals")}
+          </span>
+          <input
+            type="checkbox"
+            checked={config.overlay.showDiagonals}
+            onchange={(event) =>
+              onToggleDiagonals(
+                (event.currentTarget as HTMLInputElement).checked,
+              )}
+            class="h-3.5 w-3.5 accent-[#444444]"
+          />
+        </label>
 
-      <label
-        class="flex cursor-pointer items-center justify-between rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)] px-3 py-2"
-      >
-        <span class="text-xs text-[var(--ink-secondary)]">
-          {t("config.smoothMove")}
-        </span>
-        <input
-          type="checkbox"
-          checked={config.mouse.smoothMove}
-          onchange={(event) =>
-            onToggleSmoothMove(
-              (event.currentTarget as HTMLInputElement).checked,
-            )}
-          class="h-3.5 w-3.5 accent-[#444444]"
-        />
-      </label>
+        <label class="flex cursor-pointer items-center justify-between py-2">
+          <span class="text-xs text-[var(--ink-secondary)]">
+            {t("config.smoothMove")}
+          </span>
+          <input
+            type="checkbox"
+            checked={config.mouse.smoothMove}
+            onchange={(event) =>
+              onToggleSmoothMove(
+                (event.currentTarget as HTMLInputElement).checked,
+              )}
+            class="h-3.5 w-3.5 accent-[#444444]"
+          />
+        </label>
+      </div>
     </div>
   </div>
 </div>

@@ -27,10 +27,10 @@
   let palette = $state<PaletteId>("classic");
   let config = $state<AppConfig>(createBaseSiteConfig());
   let demoRunning = $state(false);
+  let overlayOpen = $state(false);
   let copiedBrew = $state(false);
 
   let sandboxRef = $state<DesktopSandbox | null>(null);
-  let stageSectionEl: HTMLElement | null = null;
 
   const t = (key: SiteMessageKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
@@ -87,13 +87,6 @@
     config = createBaseSiteConfig();
   }
 
-  function focusTryStage() {
-    stageSectionEl?.scrollIntoView({ behavior: "smooth", block: "start" });
-    if (stageMode === "sandbox") {
-      setTimeout(() => sandboxRef?.activateOverlay(), 220);
-    }
-  }
-
   async function copyBrewCommand() {
     try {
       await navigator.clipboard.writeText(brewCommand);
@@ -115,72 +108,67 @@
   <div class="mx-auto max-w-[1120px] px-5 sm:px-10">
     <!-- CrAnE-inspired minimal masthead -->
     <header
-      class="flex items-center justify-between gap-6 border-b border-[var(--line)] py-6"
+      class="flex items-center justify-between gap-6 border-b border-[var(--line)] py-5"
     >
-      <a href="#top" class="flex items-baseline gap-4 no-underline">
-        <span class="flex items-center gap-2.5 self-center">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 512 512"
-            fill="none"
-            aria-hidden="true"
-            class="rounded-[4px] border border-[#d6d6d6]"
-          >
-            <rect
-              x="16"
-              y="16"
-              width="480"
-              height="480"
-              rx="92"
-              fill="#EDEDED"
-            />
-            <line
-              x1="176"
-              y1="88"
-              x2="176"
-              y2="424"
-              stroke="#9A9A9A"
-              stroke-width="56"
-              stroke-linecap="round"
-            />
-            <line
-              x1="336"
-              y1="88"
-              x2="336"
-              y2="424"
-              stroke="#9A9A9A"
-              stroke-width="56"
-              stroke-linecap="round"
-            />
-            <line
-              x1="88"
-              y1="176"
-              x2="424"
-              y2="176"
-              stroke="#8C8C8C"
-              stroke-width="56"
-              stroke-linecap="round"
-            />
-            <line
-              x1="88"
-              y1="336"
-              x2="424"
-              y2="336"
-              stroke="#8C8C8C"
-              stroke-width="56"
-              stroke-linecap="round"
-            />
-            <circle cx="256" cy="256" r="30" fill="#9A9A9A" />
-          </svg>
-          <span
-            class="text-[22px] font-normal tracking-[-0.045em] leading-none text-[#3c3c3c]"
-          >
-            Clickey
-          </span>
+      <a href="#top" class="flex items-center gap-3 no-underline">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 512 512"
+          fill="none"
+          aria-hidden="true"
+          class="block shrink-0 rounded-[4px] border border-[#d4d4d4]"
+        >
+          <rect x="16" y="16" width="480" height="480" rx="92" fill="#EDEDED" />
+          <line
+            x1="176"
+            y1="88"
+            x2="176"
+            y2="424"
+            stroke="#9A9A9A"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <line
+            x1="336"
+            y1="88"
+            x2="336"
+            y2="424"
+            stroke="#9A9A9A"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <line
+            x1="88"
+            y1="176"
+            x2="424"
+            y2="176"
+            stroke="#8C8C8C"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <line
+            x1="88"
+            y1="336"
+            x2="424"
+            y2="336"
+            stroke="#8C8C8C"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <circle cx="256" cy="256" r="30" fill="#9A9A9A" />
+        </svg>
+        <span
+          class="text-[20px] font-normal leading-none tracking-[-0.04em] text-[#333333]"
+        >
+          Clickey
         </span>
         <span
-          class="hidden sm:inline font-mono text-[10px] tracking-[0.1em] text-[var(--ink-quiet)]"
+          class="hidden sm:inline-block h-3.5 w-px bg-[#cccccc]"
+          aria-hidden="true"
+        ></span>
+        <span
+          class="hidden sm:inline font-mono text-[10px] leading-none tracking-[0.1em] text-[var(--ink-quiet)]"
         >
           LAYERED GRID POINTER
         </span>
@@ -209,49 +197,23 @@
     </header>
 
     <main id="top" class="pb-16">
-      <!-- Quiet Editorial Intro -->
-      <section class="pt-7 pb-6">
-        <div
-          class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
+      <!-- Quiet Editorial Intro (no redundant duplicate CTAs) -->
+      <section class="pt-6 pb-5">
+        <h1
+          class="text-xl sm:text-[26px] font-normal leading-snug tracking-[-0.025em] text-[#262626]"
         >
-          <div class="max-w-2xl space-y-2">
-            <h1
-              class="text-xl sm:text-[28px] font-normal tracking-[-0.025em] leading-snug text-[#262626]"
-            >
-              {t("hero.title")}
-            </h1>
-            <p class="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-              {t("hero.subtitle")}
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              class="site-btn site-btn-primary h-8 px-3.5"
-              onclick={focusTryStage}
-            >
-              <span>{t("hero.ctaTry")}</span>
-              <kbd
-                class="rounded-[2px] border border-current/25 px-1 font-mono text-[10px] opacity-80"
-              >
-                ;
-              </kbd>
-            </button>
-            <a href="#install" class="site-btn h-8 px-3.5">
-              {t("hero.ctaDownload")}
-            </a>
-          </div>
-        </div>
+          {t("hero.title")}
+        </h1>
+        <p
+          class="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-[var(--ink-secondary)]"
+        >
+          {t("hero.subtitle")}
+        </p>
       </section>
 
-      <!-- Primary Interactive Stage -->
-      <section
-        id="experience"
-        bind:this={stageSectionEl}
-        class="scroll-mt-6 space-y-4"
-      >
-        <!-- Hairline Mode Tabs & Quiet Controls -->
+      <!-- Primary Interactive Stage (sits directly on paper, zero outer wrapper box) -->
+      <section id="experience" class="space-y-3.5">
+        <!-- Unified Mode Tabs & Controls Bar -->
         <div
           class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]"
         >
@@ -280,24 +242,27 @@
             </button>
           </div>
 
-          <div class="flex items-center gap-4 pb-1.5">
-            {#if stageMode === "sandbox"}
+          <div class="flex flex-wrap items-center gap-4 pb-2">
+            {#if stageMode === "sandbox" && !demoRunning}
               <button
                 type="button"
-                class="site-link inline-flex items-center gap-1.5 border-0 bg-transparent p-0 {demoRunning
-                  ? '!text-[#222222]'
-                  : ''}"
+                class="site-link inline-flex items-center gap-1 border-0 bg-transparent p-0"
                 onclick={() => sandboxRef?.startAutoDemo()}
               >
-                <span>{demoRunning ? "■" : "▶"}</span>
-                <span>
-                  {demoRunning ? t("stage.stopDemo") : t("stage.autoDemo")}
-                </span>
+                <span>▶</span>
+                <span>{t("stage.autoDemo")}</span>
+              </button>
+              <button
+                type="button"
+                class="site-link border-0 bg-transparent p-0"
+                onclick={() => sandboxRef?.resetDesktop()}
+              >
+                {t("stage.resetSandbox")}
               </button>
             {/if}
             <button
               type="button"
-              class="site-link inline-flex items-center gap-1.5 border-0 bg-transparent p-0 {showConfig
+              class="site-link inline-flex items-center gap-1 border-0 bg-transparent p-0 {showConfig
                 ? '!text-[#222222]'
                 : ''}"
               onclick={() => {
@@ -307,6 +272,34 @@
               <span>{showConfig ? "−" : "+"}</span>
               <span>{t("stage.customize")}</span>
             </button>
+            {#if stageMode === "sandbox"}
+              {#if demoRunning}
+                <button
+                  type="button"
+                  class="site-btn site-btn-primary h-7 px-2.5 text-[11px]"
+                  onclick={() => sandboxRef?.takeOverAndReset(false)}
+                >
+                  <span>{t("stage.tryNow")}</span>
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  class="site-btn h-7 px-2.5 text-[11px] {overlayOpen
+                    ? ''
+                    : 'site-btn-primary'}"
+                  onclick={() => sandboxRef?.activateOverlay()}
+                >
+                  <span>
+                    {overlayOpen ? t("stage.cancelGrid") : t("stage.activate")}
+                  </span>
+                  <kbd
+                    class="rounded-[2px] border border-current/25 px-1 font-mono text-[10px] opacity-80"
+                  >
+                    ;
+                  </kbd>
+                </button>
+              {/if}
+            {/if}
           </div>
         </div>
 
@@ -327,38 +320,39 @@
           />
         {/if}
 
-        <!-- Active Stage Frame -->
-        <div class="site-frame rounded-[6px] p-3.5 sm:p-4">
-          {#if stageMode === "sandbox"}
-            <DesktopSandbox
-              bind:this={sandboxRef}
-              {locale}
-              {config}
-              isActive={stageMode === "sandbox"}
-              onDemoStateChange={(running) => {
-                demoRunning = running;
-              }}
-            />
-          {:else}
-            <BubblePlayground {locale} {config} />
-          {/if}
-        </div>
+        <!-- Active Stage directly on paper -->
+        {#if stageMode === "sandbox"}
+          <DesktopSandbox
+            bind:this={sandboxRef}
+            {locale}
+            {config}
+            isActive={stageMode === "sandbox"}
+            onDemoStateChange={(running) => {
+              demoRunning = running;
+            }}
+            onOverlayStateChange={(open) => {
+              overlayOpen = open;
+            }}
+          />
+        {:else}
+          <BubblePlayground {locale} {config} />
+        {/if}
 
-        <!-- Compact Hairline Shortcut Strip -->
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <!-- Single Quiet Inline Shortcut Legend (no 6 boxed cards) -->
+        <div
+          class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[var(--line-soft)] pt-3 font-mono text-[11px] text-[var(--ink-quiet)]"
+        >
           {#each [{ key: ";", label: t("shortcuts.activate") }, { key: "Enter", label: t("shortcuts.action") }, { key: "Space", label: t("shortcuts.direct") }, { key: "←↑↓→", label: t("shortcuts.nudge") }, { key: "⌫", label: t("shortcuts.undo") }, { key: "Esc", label: t("shortcuts.cancel") }] as item, idx (idx)}
-            <div
-              class="site-frame-soft flex items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-[11px]"
-            >
-              <span class="truncate text-[var(--ink-quiet)]">{item.label}</span>
-              <kbd class="site-kbd shrink-0">{item.key}</kbd>
-            </div>
+            <span class="inline-flex items-center gap-1.5">
+              <kbd class="site-kbd">{item.key}</kbd>
+              <span>{item.label}</span>
+            </span>
           {/each}
         </div>
       </section>
 
       <!-- Architectural 3-Column Overview -->
-      <section class="mt-14 border-t border-[var(--line)] pt-8">
+      <section class="mt-12 border-t border-[var(--line)] pt-8">
         <div class="grid gap-8 md:grid-cols-3">
           {#each [{ num: "01", title: t("features.f1.title"), desc: t("features.f1.desc") }, { num: "02", title: t("features.f2.title"), desc: t("features.f2.desc") }, { num: "03", title: t("features.f3.title"), desc: t("features.f3.desc") }] as feat (feat.num)}
             <div class="space-y-1.5">
@@ -383,7 +377,7 @@
       <!-- Desktop Install Section -->
       <section
         id="install"
-        class="mt-12 scroll-mt-8 border-t border-[var(--line)] pt-8 space-y-5"
+        class="mt-12 scroll-mt-8 space-y-5 border-t border-[var(--line)] pt-8"
       >
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div class="space-y-1">
@@ -404,10 +398,10 @@
           </a>
         </div>
 
-        <div class="grid gap-4 lg:grid-cols-3">
+        <div class="grid gap-6 lg:grid-cols-3">
           <!-- macOS -->
           <div
-            class="site-frame-soft flex flex-col justify-between gap-3 rounded-[4px] p-4"
+            class="flex flex-col justify-between gap-3 border-t border-[var(--line)] pt-3.5"
           >
             <div class="space-y-1">
               <h3 class="text-xs font-medium text-[var(--ink)]">
@@ -424,17 +418,17 @@
                 class="overflow-x-auto rounded-[3px] border border-[var(--line)] bg-[var(--surface-card)] p-2.5 font-mono text-[10.5px] leading-relaxed text-[var(--ink)]">{brewCommand}</pre>
               <button
                 type="button"
-                class="site-btn h-7 w-full text-[11px]"
+                class="site-link border-0 bg-transparent p-0"
                 onclick={copyBrewCommand}
               >
-                {copiedBrew ? t("install.copied") : t("install.copy")}
+                {copiedBrew ? `✓ ${t("install.copied")}` : t("install.copy")}
               </button>
             </div>
           </div>
 
           <!-- Windows -->
           <div
-            class="site-frame-soft flex flex-col justify-between gap-3 rounded-[4px] p-4"
+            class="flex flex-col justify-between gap-3 border-t border-[var(--line)] pt-3.5"
           >
             <div class="space-y-1">
               <h3 class="text-xs font-medium text-[var(--ink)]">
@@ -450,7 +444,7 @@
               href="https://github.com/xhugoliu/clickey/releases/latest"
               target="_blank"
               rel="noreferrer"
-              class="site-btn h-7 w-full font-mono text-[11px]"
+              class="site-link"
             >
               Clickey_*_x64_en-US.msi ↗
             </a>
@@ -458,7 +452,7 @@
 
           <!-- Linux -->
           <div
-            class="site-frame-soft flex flex-col justify-between gap-3 rounded-[4px] p-4"
+            class="flex flex-col justify-between gap-3 border-t border-[var(--line)] pt-3.5"
           >
             <div class="space-y-1">
               <h3 class="text-xs font-medium text-[var(--ink)]">
@@ -474,7 +468,7 @@
               href="https://github.com/xhugoliu/clickey/releases/latest"
               target="_blank"
               rel="noreferrer"
-              class="site-btn h-7 w-full font-mono text-[11px]"
+              class="site-link"
             >
               Clickey_*_linux_x64.tar.gz ↗
             </a>

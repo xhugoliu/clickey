@@ -340,9 +340,7 @@ async function main() {
 
     if (args.sampleDir) {
       // Save representative keyframes for quick visual QA
-      const sampleTargets = [
-        0, 420, 820, 1100, 1560, 2600, 3500, 4100, 4520, 5050,
-      ];
+      const sampleTargets = [0, 1060, 1480, 2400, 3400, 5050, 5720, 6140, 6550];
       for (const targetMs of sampleTargets) {
         const nearest = frameFiles.reduce((best, item) =>
           Math.abs(item.t - targetMs) < Math.abs(best.t - targetMs)
