@@ -154,7 +154,7 @@
     }
   }
 
-  function flashActionHint(label: string, durationMs = 1050) {
+  function flashActionHint(label: string, durationMs = 820) {
     clearActionHintTimer();
     actionHintText = label;
     actionHintOpacity = 1;
@@ -171,7 +171,7 @@
     }
     const start = displayRegion ?? target;
     const startTime = performance.now();
-    const duration = 115;
+    const duration = 85;
 
     const tick = (now: number) => {
       const progress = Math.min(1, (now - startTime) / duration);
@@ -192,7 +192,7 @@
     ripples = [...ripples, { id, x: point.x, y: point.y, action }];
     setTimeout(() => {
       ripples = ripples.filter((item) => item.id !== id);
-    }, 520);
+    }, 420);
   }
 
   function cancelPointerAnim() {
@@ -287,19 +287,11 @@
 
     if (action === "right") {
       lastEventText = t("sandbox.app.eventRight", { x: point.x, y: point.y });
-      if (targetId === "context-card" || targetId === "drag-card") {
-        contextMenuPos = {
-          x: Math.min(point.x, SANDBOX_REGION.width - 210),
-          y: Math.min(point.y, SANDBOX_REGION.height - 155),
-        };
-        missionRightClick = true;
-      } else {
-        contextMenuPos = {
-          x: Math.min(point.x, SANDBOX_REGION.width - 210),
-          y: Math.min(point.y, SANDBOX_REGION.height - 155),
-        };
-        missionRightClick = true;
-      }
+      contextMenuPos = {
+        x: Math.min(point.x, SANDBOX_REGION.width - 210),
+        y: Math.min(point.y, SANDBOX_REGION.height - 155),
+      };
+      missionRightClick = true;
       return;
     }
 
@@ -309,7 +301,6 @@
       return;
     }
 
-    // Left click
     lastEventText = t("sandbox.app.eventLeft", { x: point.x, y: point.y });
 
     if (targetId === "menu-pin") {
@@ -327,7 +318,6 @@
       return;
     }
 
-    // Clicking outside context menu dismisses it
     if (contextMenuPos) {
       contextMenuPos = null;
     }
@@ -385,14 +375,14 @@
       const startTarget = findTargetIdAt(dragStart);
       const pickedCard = startTarget === "drag-card";
 
-      await animatePointerMove(pointerPos, dragStart, 240);
+      await animatePointerMove(pointerPos, dragStart, 170);
       pointerGrabbing = true;
       spawnRipple(dragStart, "left");
       if (pickedCard) {
         draggingGhostPos = { ...dragStart };
       }
 
-      await animatePointerMove(dragStart, point, 360, (pos) => {
+      await animatePointerMove(dragStart, point, 250, (pos) => {
         if (pickedCard) {
           draggingGhostPos = { ...pos };
         }
@@ -420,7 +410,7 @@
       return;
     }
 
-    await animatePointerMove(pointerPos, point, 260);
+    await animatePointerMove(pointerPos, point, 200);
     if (action !== "moveOnly") {
       spawnRipple(point, action);
     }
@@ -442,7 +432,7 @@
     const initial = createInitialState(config, SANDBOX_REGION);
     runtime = initial;
     displayRegion = { ...SANDBOX_REGION };
-    flashActionHint(actionLabel(activeAction, null), 1050);
+    flashActionHint(actionLabel(activeAction, null), 820);
   }
 
   export function closeOverlay() {
@@ -487,7 +477,6 @@
 
     const normalized = normalizeKeyCode(key);
 
-    // Cycle action with Enter
     if (normalized === normalizeKeyCode(config.hotkeys.controls.switchAction)) {
       const idx = ACTION_ORDER.indexOf(activeAction);
       activeAction = ACTION_ORDER[(idx + 1) % ACTION_ORDER.length] ?? "left";
@@ -495,11 +484,10 @@
         dragStartPoint = null;
       }
       pushKey("Enter");
-      flashActionHint(actionLabel(activeAction, dragStartPoint), 1150);
+      flashActionHint(actionLabel(activeAction, dragStartPoint), 850);
       return;
     }
 
-    // Return from drag phase 2 to drag phase 1 when history is empty
     if (
       activeAction === "drag" &&
       dragStartPoint &&
@@ -508,7 +496,7 @@
     ) {
       dragStartPoint = null;
       pushKey("⌫");
-      flashActionHint(actionLabel("drag", null), 1150);
+      flashActionHint(actionLabel("drag", null), 850);
       return;
     }
 
@@ -537,7 +525,7 @@
         const nextState = createInitialState(config, SANDBOX_REGION);
         runtime = nextState;
         animateRegionTo(nextState.region);
-        flashActionHint(actionLabel("drag", dragStartPoint), 1300);
+        flashActionHint(actionLabel("drag", dragStartPoint), 900);
         return;
       }
 
@@ -636,11 +624,10 @@
     isDemoRunning = true;
     onDemoStateChange?.(true);
 
-    // Wait a tick so DOM resets cleanly
-    if (!(await sleep(180, token))) return;
+    if (!(await sleep(120, token))) return;
 
     while (!token.cancelled) {
-      // Beat 1: Left-click Task 1 using full layered keys
+      // Beat 1: Brisk Left-click Task 1 (real daily-driver pace)
       const task1Center = getElementVirtualCenter("task-1") ?? {
         x: 245,
         y: 256,
@@ -652,16 +639,16 @@
       );
 
       activateOverlay(true);
-      if (!(await sleep(750, token))) break;
+      if (!(await sleep(380, token))) break;
 
       for (const k of task1Plan.keys) {
         processOverlayKey(k);
-        if (!(await sleep(620, token))) break;
+        if (!(await sleep(270, token))) break;
       }
       if (token.cancelled) break;
-      if (!(await sleep(950, token))) break;
+      if (!(await sleep(560, token))) break;
 
-      // Beat 2: Right-click release-notes card to pop context menu
+      // Beat 2: Brisk Right-click context menu
       const ctxCenter = getElementVirtualCenter("context-card") ?? {
         x: 280,
         y: 515,
@@ -669,20 +656,20 @@
       const ctxPlan = resolveKeysForPoint(config, SANDBOX_REGION, ctxCenter, 2);
 
       activateOverlay(true);
-      if (!(await sleep(520, token))) break;
-      processOverlayKey("Enter"); // Left -> Right
-      if (!(await sleep(680, token))) break;
+      if (!(await sleep(260, token))) break;
+      processOverlayKey("Enter");
+      if (!(await sleep(320, token))) break;
 
       for (const k of ctxPlan.keys) {
         processOverlayKey(k);
-        if (!(await sleep(560, token))) break;
+        if (!(await sleep(260, token))) break;
       }
       if (runtime) {
         processOverlayKey(" ");
       }
-      if (!(await sleep(1050, token))) break;
+      if (!(await sleep(620, token))) break;
 
-      // Beat 3: Two-phase Drag card from In Progress to Done
+      // Beat 3: Brisk Two-phase Drag card to Done
       const cardCenter = getElementVirtualCenter("drag-card") ?? {
         x: 685,
         y: 286,
@@ -705,38 +692,37 @@
       );
 
       activateOverlay(true);
-      if (!(await sleep(450, token))) break;
+      if (!(await sleep(220, token))) break;
       for (let i = 0; i < 4; i += 1) {
-        processOverlayKey("Enter"); // -> Drag
-        if (!(await sleep(170, token))) break;
+        processOverlayKey("Enter");
+        if (!(await sleep(90, token))) break;
       }
       if (token.cancelled) break;
-      if (!(await sleep(620, token))) break;
+      if (!(await sleep(320, token))) break;
 
       for (const k of startPlan.keys) {
         processOverlayKey(k);
-        if (!(await sleep(500, token))) break;
+        if (!(await sleep(240, token))) break;
       }
       if (runtime) {
         processOverlayKey(" ");
       }
-      if (!(await sleep(760, token))) break;
+      if (!(await sleep(380, token))) break;
 
       for (const k of endPlan.keys) {
         processOverlayKey(k);
-        if (!(await sleep(500, token))) break;
+        if (!(await sleep(240, token))) break;
       }
       if (runtime) {
         processOverlayKey(" ");
       }
-      if (!(await sleep(1650, token))) break;
+      if (!(await sleep(950, token))) break;
 
-      // Clean reset between loops
       activeFilter = "all";
       tasks = tasks.map((item) => ({ ...item, done: false }));
       cardLocation = "todo";
       contextMenuPos = null;
-      if (!(await sleep(550, token))) break;
+      if (!(await sleep(320, token))) break;
     }
 
     if (demoAbort === token) {
@@ -781,37 +767,41 @@
   <!-- Status & Guided Missions Bar -->
   <div class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
     <div class="flex flex-wrap items-center gap-1.5">
-      <span class="font-medium text-[var(--site-text-muted)] mr-1">
-        {t("sandbox.missions.title")}:
+      <span
+        class="mr-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-quiet)]"
+      >
+        {t("sandbox.missions.title")}
       </span>
       {#each [{ done: missionLeftClick, label: t("sandbox.mission.leftClick") }, { done: missionRightClick, label: t("sandbox.mission.rightClick") }, { done: missionDrag, label: t("sandbox.mission.drag") }, { done: missionNudge, label: t("sandbox.mission.nudge") }] as mission, idx (idx)}
         <span
-          class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition {mission.done
-            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-            : 'border-[var(--site-border)] bg-[var(--site-bg-elevated)] text-[var(--site-text-muted)]'}"
+          class="inline-flex items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[11px] transition {mission.done
+            ? 'border-[#666666] bg-[#e5e5e5] font-medium text-[#222222]'
+            : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-quiet)]'}"
         >
-          <span>{mission.done ? "✓" : "○"}</span>
+          <span class="font-mono text-[10px]">{mission.done ? "✓" : "○"}</span>
           <span>{mission.label}</span>
         </span>
       {/each}
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5">
       <button
         type="button"
-        class="site-btn h-8 px-3 text-xs {runtime ? '' : 'site-btn-primary'}"
+        class="site-btn h-7 px-2.5 text-[11px] {runtime
+          ? ''
+          : 'site-btn-primary'}"
         onclick={() => activateOverlay()}
       >
         <span>{runtime ? t("stage.cancelGrid") : t("stage.activate")}</span>
         <kbd
-          class="rounded border border-current/25 px-1.5 py-0.5 font-mono text-[10px] opacity-80"
+          class="rounded-[2px] border border-current/25 px-1 font-mono text-[10px] opacity-80"
         >
           ;
         </kbd>
       </button>
       <button
         type="button"
-        class="site-btn h-8 px-2.5 text-xs"
+        class="site-btn h-7 px-2.5 text-[11px]"
         onclick={resetDesktop}
       >
         {t("stage.resetSandbox")}
@@ -819,72 +809,69 @@
     </div>
   </div>
 
-  <!-- Simulated 16:9 Desktop Viewport -->
+  <!-- Light Paper Simulated 16:9 Desktop Viewport -->
   <div
     bind:this={boardEl}
-    class="relative aspect-[16/9] w-full select-none overflow-hidden rounded-2xl border border-[var(--site-border)] shadow-2xl"
-    style="background: radial-gradient(circle at 18% 15%, #2b3248 0%, #171a26 48%, #0e1018 100%);"
+    class="relative aspect-[16/9] w-full select-none overflow-hidden rounded-[4px] border border-[var(--line)]"
+    style="background:#e6e6e6;"
   >
-    <!-- Subtle Wallpaper Ambient Mesh -->
+    <!-- Subtle architectural drafting paper texture -->
     <div
-      class="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-25 blur-3xl"
-      style="background: radial-gradient(circle, #60a5fa, transparent 70%);"
-    ></div>
-    <div
-      class="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full opacity-20 blur-3xl"
-      style="background: radial-gradient(circle, #a78bfa, transparent 70%);"
+      class="pointer-events-none absolute inset-0"
+      style="background-image:linear-gradient(to right, rgba(0,0,0,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.035) 1px, transparent 1px);background-size:48px 48px;"
     ></div>
 
-    <!-- Mock Top System Menu Bar -->
+    <!-- Mock Light System Menu Bar -->
     <div
-      class="relative z-10 flex h-[6.5%] items-center justify-between border-b border-white/10 bg-black/35 px-4 text-[11px] font-medium text-white/85 backdrop-blur-md"
+      class="relative z-10 flex h-[6.2%] items-center justify-between border-b border-[#d4d4d4] bg-[#f4f4f4]/95 px-4 text-[11px] text-[#444444]"
     >
-      <div class="flex items-center gap-3">
-        <span class="font-bold tracking-tight text-white">Clickey</span>
-        <span class="hidden sm:inline text-white/55">File</span>
-        <span class="hidden sm:inline text-white/55">Edit</span>
-        <span class="hidden sm:inline text-white/55">View</span>
+      <div class="flex items-center gap-3.5">
+        <span class="font-semibold tracking-tight text-[#222222]">Clickey</span>
+        <span class="hidden sm:inline text-[#777777]">File</span>
+        <span class="hidden sm:inline text-[#777777]">Edit</span>
+        <span class="hidden sm:inline text-[#777777]">View</span>
       </div>
       <div class="flex items-center gap-3">
         <span
-          class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px]"
+          class="inline-flex items-center gap-1.5 rounded-[3px] border border-[#d4d4d4] bg-[#ffffff] px-2 py-0.5 font-mono text-[10px] text-[#444444]"
         >
           <span
             class="h-1.5 w-1.5 rounded-full {runtime
-              ? 'bg-emerald-400'
-              : 'bg-zinc-400'}"
+              ? 'bg-[#2c2c2c]'
+              : 'bg-[#b5b5b5]'}"
           ></span>
           <span>{actionLabel(activeAction, dragStartPoint)}</span>
         </span>
-        <span class="font-mono text-white/65">09:41</span>
+        <span class="font-mono text-[10px] text-[#777777]">09:41</span>
       </div>
     </div>
 
-    <!-- Mock App Window Inside Desktop -->
+    <!-- Mock Light App Window Inside Desktop -->
     <div
-      class="relative z-10 flex h-[93.5%] items-center justify-center p-[3.2%]"
+      class="relative z-10 flex h-[93.8%] items-center justify-center p-[3.2%]"
     >
       <div
-        class="flex h-full w-full flex-col overflow-hidden rounded-xl border border-white/15 text-zinc-100 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-xl"
-        style="background:rgba(20,22,31,0.92);"
+        class="flex h-full w-full flex-col overflow-hidden rounded-[6px] border border-[#cfcfcf] bg-[#ffffff] text-[#2c2c2c] shadow-[0_18px_42px_rgba(0,0,0,0.08)]"
       >
         <!-- Window Titlebar -->
         <div
-          class="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 py-2.5"
+          class="flex items-center justify-between border-b border-[#e5e5e5] bg-[#f8f8f8] px-4 py-2.5"
         >
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-1.5">
-              <span class="h-2.5 w-2.5 rounded-full bg-rose-400/85"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-amber-400/85"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/85"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#cccccc]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#bdbdbd]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#aaaaaa]"></span>
             </div>
             <div class="flex items-baseline gap-2">
               <span
-                class="text-xs sm:text-sm font-semibold tracking-tight text-white"
+                class="text-xs sm:text-sm font-medium tracking-tight text-[#222222]"
               >
                 {t("sandbox.app.title")}
               </span>
-              <span class="hidden md:inline text-[11px] text-zinc-400">
+              <span
+                class="hidden md:inline font-mono text-[10px] text-[#888888]"
+              >
                 {t("sandbox.app.subtitle")}
               </span>
             </div>
@@ -893,12 +880,12 @@
           <div class="flex items-center gap-2">
             <!-- Precision Counter -->
             <div
-              class="hidden sm:flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px]"
+              class="hidden sm:flex items-center gap-1 rounded-[4px] border border-[#dcdcdc] bg-[#ffffff] px-1.5 py-0.5 text-[11px]"
             >
               <button
                 type="button"
                 data-sandbox-target="btn-dec"
-                class="flex h-5 w-5 items-center justify-center rounded bg-white/10 font-mono font-bold hover:bg-white/20"
+                class="flex h-5 w-5 items-center justify-center rounded-[2px] font-mono text-[#555555] hover:bg-[#eeeeee]"
                 onclick={() => {
                   clickCounter = Math.max(0, clickCounter - 1);
                 }}
@@ -906,14 +893,14 @@
                 −
               </button>
               <span
-                class="min-w-[1.5rem] text-center font-mono font-semibold text-white"
+                class="min-w-[1.4rem] text-center font-mono font-medium text-[#222222]"
               >
                 {clickCounter}
               </span>
               <button
                 type="button"
                 data-sandbox-target="btn-inc"
-                class="flex h-5 w-5 items-center justify-center rounded bg-white/10 font-mono font-bold hover:bg-white/20"
+                class="flex h-5 w-5 items-center justify-center rounded-[2px] font-mono text-[#555555] hover:bg-[#eeeeee]"
                 onclick={() => {
                   clickCounter += 1;
                 }}
@@ -926,25 +913,23 @@
             <button
               type="button"
               data-sandbox-target="btn-star"
-              class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition {isStarred
-                ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
-                : 'border-white/15 bg-white/[0.05] text-zinc-200 hover:bg-white/10'}"
+              class="inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] font-medium transition {isStarred
+                ? 'border-[#555555] bg-[#333333] text-[#fafafa]'
+                : 'border-[#dcdcdc] bg-[#ffffff] text-[#444444] hover:border-[#aaaaaa]'}"
               onclick={() => {
                 isStarred = !isStarred;
               }}
             >
               <span>{isStarred ? "★" : "☆"}</span>
-              <span
-                >{isStarred
-                  ? t("sandbox.app.starred")
-                  : t("sandbox.app.star")}</span
-              >
+              <span>
+                {isStarred ? t("sandbox.app.starred") : t("sandbox.app.star")}
+              </span>
             </button>
           </div>
         </div>
 
         <!-- Main Split Workspace -->
-        <div class="grid flex-1 grid-cols-12 gap-3 p-3.5 overflow-hidden">
+        <div class="grid flex-1 grid-cols-12 gap-3.5 overflow-hidden p-3.5">
           <!-- Left Pane: Filterable Checklist + Right-Click File Card -->
           <div
             class="col-span-5 flex flex-col justify-between gap-2.5 overflow-hidden"
@@ -952,16 +937,16 @@
             <div class="space-y-2.5">
               <!-- Filter Tabs -->
               <div
-                class="inline-flex rounded-lg border border-white/10 bg-black/25 p-0.5 text-[11px]"
+                class="inline-flex rounded-[4px] border border-[#e0e0e0] bg-[#f4f4f4] p-0.5 text-[11px]"
               >
                 {#each [{ id: "all", label: t("sandbox.app.filterAll") }, { id: "todo", label: t("sandbox.app.filterTodo") }, { id: "done", label: t("sandbox.app.filterDone") }] as tab (tab.id)}
                   <button
                     type="button"
                     data-sandbox-target={`filter-${tab.id}`}
-                    class="rounded-md px-2.5 py-1 font-medium transition {activeFilter ===
+                    class="rounded-[3px] px-2.5 py-0.5 font-medium transition {activeFilter ===
                     tab.id
-                      ? 'bg-white text-zinc-950'
-                      : 'text-zinc-400 hover:text-white'}"
+                      ? 'bg-[#ffffff] text-[#222222] shadow-sm'
+                      : 'text-[#777777] hover:text-[#222222]'}"
                     onclick={() => {
                       activeFilter = tab.id as FilterTab;
                     }}
@@ -977,9 +962,9 @@
                   <button
                     type="button"
                     data-sandbox-target={task.id}
-                    class="flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs transition {task.done
-                      ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
-                      : 'border-white/10 bg-white/[0.04] text-zinc-100 hover:bg-white/[0.07]'}"
+                    class="flex w-full items-center gap-2.5 rounded-[4px] border px-3 py-2 text-left text-xs transition {task.done
+                      ? 'border-[#cccccc] bg-[#f3f3f3] text-[#777777]'
+                      : 'border-[#e4e4e4] bg-[#fafafa] text-[#2c2c2c] hover:border-[#bbbbbb]'}"
                     onclick={() => {
                       tasks = tasks.map((item) =>
                         item.id === task.id
@@ -989,17 +974,13 @@
                     }}
                   >
                     <span
-                      class="flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold {task.done
-                        ? 'border-emerald-400 bg-emerald-400 text-zinc-950'
-                        : 'border-zinc-500'}"
+                      class="flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border text-[10px] font-bold {task.done
+                        ? 'border-[#333333] bg-[#333333] text-[#ffffff]'
+                        : 'border-[#bbbbbb] bg-[#ffffff]'}"
                     >
                       {task.done ? "✓" : ""}
                     </span>
-                    <span
-                      class="truncate {task.done
-                        ? 'line-through opacity-75'
-                        : ''}"
-                    >
+                    <span class="truncate {task.done ? 'line-through' : ''}">
                       {t(task.labelKey)}
                     </span>
                   </button>
@@ -1012,37 +993,41 @@
               data-sandbox-target="context-card"
               role="button"
               tabindex="-1"
-              class="rounded-lg border border-sky-400/25 bg-sky-500/[0.07] px-3 py-2.5 transition hover:border-sky-400/45"
+              class="rounded-[4px] border border-[#d4d4d4] bg-[#f7f7f7] px-3 py-2.5 transition hover:border-[#999999]"
               oncontextmenu={(event) => {
                 event.preventDefault();
                 contextMenuPos = { x: 260, y: 460 };
               }}
             >
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="text-sky-300 text-xs font-mono">MD</span>
-                  <span class="truncate text-xs font-semibold text-white">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span
+                    class="rounded-[2px] border border-[#d0d0d0] bg-[#eeeeee] px-1 py-0.5 font-mono text-[9px] text-[#666666]"
+                  >
+                    MD
+                  </span>
+                  <span class="truncate text-xs font-medium text-[#222222]">
                     {t("sandbox.app.contextCardTitle")}
                   </span>
                 </div>
                 <div class="flex items-center gap-1">
                   {#if filePinned}
                     <span
-                      class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300"
+                      class="rounded-[2px] bg-[#333333] px-1.5 py-0.5 font-mono text-[9px] text-[#ffffff]"
                     >
                       PIN
                     </span>
                   {/if}
                   {#if fileReviewed}
                     <span
-                      class="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300"
+                      class="rounded-[2px] border border-[#888888] px-1.5 py-0.5 font-mono text-[9px] text-[#333333]"
                     >
                       OK
                     </span>
                   {/if}
                 </div>
               </div>
-              <p class="mt-1 truncate text-[10px] text-zinc-400">
+              <p class="mt-1 truncate text-[10px] text-[#777777]">
                 {t("sandbox.app.contextCardSub")}
               </p>
             </div>
@@ -1053,16 +1038,16 @@
             <!-- In Progress Column -->
             <div
               data-sandbox-target="drop-todo"
-              class="flex flex-col rounded-xl border border-white/10 bg-white/[0.025] p-3"
+              class="flex flex-col rounded-[4px] border border-[#e4e4e4] bg-[#f6f6f6] p-3"
             >
               <div class="mb-2.5 flex items-center justify-between">
                 <span
-                  class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                  class="font-mono text-[10px] uppercase tracking-[0.1em] text-[#777777]"
                 >
                   {t("sandbox.app.todoCol")}
                 </span>
                 <span
-                  class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] text-zinc-300"
+                  class="rounded-[2px] bg-[#e5e5e5] px-1.5 py-0.5 font-mono text-[10px] text-[#555555]"
                 >
                   {cardLocation === "todo" ? 1 : 0}
                 </span>
@@ -1071,28 +1056,29 @@
               {#if cardLocation === "todo"}
                 <div
                   data-sandbox-target="drag-card"
-                  class="rounded-xl border border-indigo-400/35 bg-gradient-to-br from-indigo-500/20 to-slate-800/70 p-3 shadow-lg transition {draggingGhostPos
+                  class="rounded-[4px] border border-[#c8c8c8] bg-[#ffffff] p-3 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition {draggingGhostPos
                     ? 'opacity-30'
                     : ''}"
                 >
                   <div class="flex items-center justify-between gap-2">
                     <span
-                      class="rounded bg-indigo-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200"
+                      class="rounded-[2px] bg-[#eeeeee] px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wider text-[#555555]"
                     >
                       DRAG
                     </span>
-                    <span class="text-[10px] font-mono text-zinc-400">#12</span>
+                    <span class="font-mono text-[10px] text-[#999999]">#12</span
+                    >
                   </div>
-                  <div class="mt-2 text-xs font-semibold text-white">
+                  <div class="mt-2 text-xs font-medium text-[#222222]">
                     {t("sandbox.app.dragCardTitle")}
                   </div>
-                  <p class="mt-1 text-[10px] leading-relaxed text-zinc-300/80">
+                  <p class="mt-1 text-[10px] leading-relaxed text-[#777777]">
                     {t("sandbox.app.dragCardSub")}
                   </p>
                 </div>
               {:else}
                 <div
-                  class="flex flex-1 items-center justify-center rounded-lg border border-dashed border-white/10 p-3 text-center text-[11px] text-zinc-500"
+                  class="flex flex-1 items-center justify-center rounded-[4px] border border-dashed border-[#d4d4d4] p-3 text-center font-mono text-[11px] text-[#aaaaaa]"
                 >
                   —
                 </div>
@@ -1102,19 +1088,19 @@
             <!-- Done Column Drop Target -->
             <div
               data-sandbox-target="drop-done"
-              class="flex flex-col rounded-xl border p-3 transition {cardLocation ===
+              class="flex flex-col rounded-[4px] border p-3 transition {cardLocation ===
               'done'
-                ? 'border-emerald-400/35 bg-emerald-500/[0.06]'
-                : 'border-dashed border-white/20 bg-white/[0.02]'}"
+                ? 'border-[#b5b5b5] bg-[#f2f2f2]'
+                : 'border-dashed border-[#cccccc] bg-[#fafafa]'}"
             >
               <div class="mb-2.5 flex items-center justify-between">
                 <span
-                  class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/85"
+                  class="font-mono text-[10px] uppercase tracking-[0.1em] text-[#555555]"
                 >
                   {t("sandbox.app.doneCol")}
                 </span>
                 <span
-                  class="rounded-full bg-emerald-400/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300"
+                  class="rounded-[2px] bg-[#e5e5e5] px-1.5 py-0.5 font-mono text-[10px] text-[#333333]"
                 >
                   {cardLocation === "done" ? 1 : 0}
                 </span>
@@ -1123,32 +1109,29 @@
               {#if cardLocation === "done"}
                 <div
                   data-sandbox-target="drag-card"
-                  class="rounded-xl border border-emerald-400/50 bg-emerald-500/15 p-3 shadow-lg transition {draggingGhostPos
+                  class="rounded-[4px] border border-[#999999] bg-[#ffffff] p-3 shadow-[0_2px_8px_rgba(0,0,0,0.05)] transition {draggingGhostPos
                     ? 'opacity-30'
                     : ''}"
                 >
                   <div class="flex items-center justify-between gap-2">
                     <span
-                      class="rounded bg-emerald-400/25 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200"
+                      class="rounded-[2px] bg-[#333333] px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wider text-[#ffffff]"
                     >
-                      DONE
+                      DONE ✓
                     </span>
-                    <span class="text-[10px] font-mono text-emerald-200/80"
-                      >✓</span
+                    <span class="font-mono text-[10px] text-[#777777]">#12</span
                     >
                   </div>
-                  <div class="mt-2 text-xs font-semibold text-white">
+                  <div class="mt-2 text-xs font-medium text-[#222222]">
                     {t("sandbox.app.dragCardTitle")}
                   </div>
-                  <p
-                    class="mt-1 text-[10px] leading-relaxed text-emerald-200/80"
-                  >
+                  <p class="mt-1 text-[10px] leading-relaxed text-[#666666]">
                     {t("sandbox.app.dragCardDoneSub")}
                   </p>
                 </div>
               {:else}
                 <div
-                  class="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-white/12 p-3 text-center text-[11px] text-zinc-400"
+                  class="flex flex-1 flex-col items-center justify-center rounded-[4px] border border-dashed border-[#d8d8d8] p-3 text-center text-[11px] text-[#888888]"
                 >
                   <span>{t("sandbox.app.dropHint")}</span>
                 </div>
@@ -1159,15 +1142,15 @@
 
         <!-- Window Footer Status -->
         <div
-          class="flex items-center justify-between border-t border-white/10 bg-black/25 px-4 py-1.5 text-[10px] text-zinc-400"
+          class="flex items-center justify-between border-t border-[#e8e8e8] bg-[#fafafa] px-4 py-1.5 font-mono text-[10px] text-[#888888]"
         >
           <span>
             {t("sandbox.app.lastEvent")}:
-            <span class="font-mono text-zinc-200 ml-1">
+            <span class="ml-1 text-[#333333]">
               {lastEventText || t("sandbox.app.lastEventNone")}
             </span>
           </span>
-          <span class="font-mono">1200 × 675</span>
+          <span>1200 × 675</span>
         </div>
       </div>
     </div>
@@ -1175,13 +1158,13 @@
     <!-- Simulated Floating Right-Click Context Menu -->
     {#if contextMenuPos}
       <div
-        class="absolute z-20 w-44 overflow-hidden rounded-xl border border-white/15 bg-zinc-900/95 p-1 text-xs text-zinc-100 shadow-2xl backdrop-blur-xl"
+        class="absolute z-20 w-44 overflow-hidden rounded-[5px] border border-[#cccccc] bg-[#ffffff]/96 p-1 text-xs text-[#2c2c2c] shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-md"
         style={`left:${(contextMenuPos.x / SANDBOX_REGION.width) * 100}%;top:${(contextMenuPos.y / SANDBOX_REGION.height) * 100}%;`}
       >
         <button
           type="button"
           data-sandbox-target="menu-pin"
-          class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+          class="flex w-full items-center justify-between rounded-[3px] px-2.5 py-1.5 text-left hover:bg-[#eeeeee]"
           onclick={() => {
             filePinned = !filePinned;
             contextMenuPos = null;
@@ -1192,31 +1175,31 @@
               ? t("sandbox.app.menuPinned")
               : t("sandbox.app.menuPin")}
           </span>
-          <span class="text-[10px] text-zinc-400">★</span>
+          <span class="text-[10px] text-[#777777]">★</span>
         </button>
         <button
           type="button"
           data-sandbox-target="menu-mark"
-          class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+          class="flex w-full items-center justify-between rounded-[3px] px-2.5 py-1.5 text-left hover:bg-[#eeeeee]"
           onclick={() => {
             fileReviewed = !fileReviewed;
             contextMenuPos = null;
           }}
         >
           <span>{t("sandbox.app.menuMark")}</span>
-          <span class="text-[10px] text-emerald-400">✓</span>
+          <span class="text-[10px] text-[#444444]">✓</span>
         </button>
-        <div class="my-1 border-t border-white/10"></div>
+        <div class="my-1 border-t border-[#e5e5e5]"></div>
         <button
           type="button"
           data-sandbox-target="menu-close"
-          class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-zinc-400 hover:bg-white/10 hover:text-white"
+          class="flex w-full items-center justify-between rounded-[3px] px-2.5 py-1.5 text-left text-[#777777] hover:bg-[#eeeeee] hover:text-[#222222]"
           onclick={() => {
             contextMenuPos = null;
           }}
         >
           <span>{t("sandbox.app.menuClose")}</span>
-          <span class="text-[10px]">Esc</span>
+          <span class="font-mono text-[10px]">Esc</span>
         </button>
       </div>
     {/if}
@@ -1224,11 +1207,15 @@
     <!-- Floating Dragged Card Ghost -->
     {#if draggingGhostPos}
       <div
-        class="pointer-events-none absolute z-20 w-[23%] -translate-x-1/2 -translate-y-1/2 rotate-2 rounded-xl border border-indigo-300/70 p-2.5 text-white shadow-[0_20px_50px_rgba(0,0,0,0.65)]"
-        style={`left:${(draggingGhostPos.x / SANDBOX_REGION.width) * 100}%;top:${(draggingGhostPos.y / SANDBOX_REGION.height) * 100}%;background:linear-gradient(135deg, rgba(49,46,129,0.96), rgba(24,27,48,0.96));`}
+        class="pointer-events-none absolute z-20 w-[23%] -translate-x-1/2 -translate-y-1/2 rotate-1 rounded-[4px] border border-[#888888] bg-[#ffffff] p-2.5 text-[#222222] shadow-[0_18px_36px_rgba(0,0,0,0.18)]"
+        style={`left:${(draggingGhostPos.x / SANDBOX_REGION.width) * 100}%;top:${(draggingGhostPos.y / SANDBOX_REGION.height) * 100}%;`}
       >
-        <div class="text-[10px] font-semibold text-indigo-300">DRAGGING</div>
-        <div class="mt-0.5 text-xs font-semibold truncate">
+        <div
+          class="font-mono text-[9px] font-medium tracking-wider text-[#666666]"
+        >
+          DRAGGING
+        </div>
+        <div class="mt-0.5 truncate text-xs font-medium">
           {t("sandbox.app.dragCardTitle")}
         </div>
       </div>
@@ -1239,11 +1226,7 @@
       <div
         class="sandbox-ripple pointer-events-none absolute z-25 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
         style={`left:${(ripple.x / SANDBOX_REGION.width) * 100}%;top:${(ripple.y / SANDBOX_REGION.height) * 100}%;border-color:${
-          ripple.action === "right"
-            ? "#38bdf8"
-            : ripple.action === "drag"
-              ? "#34d399"
-              : "#ffffff"
+          ripple.action === "right" ? "#666666" : "#222222"
         };`}
       ></div>
     {/each}
@@ -1263,7 +1246,7 @@
       />
     </div>
 
-    <!-- Crisp Virtual Mouse Pointer -->
+    <!-- Crisp Light-Mode Graphite Pointer -->
     {#if pointerVisible}
       <div
         class="pointer-events-none absolute z-40"
@@ -1274,13 +1257,13 @@
           height="24"
           viewBox="0 0 24 24"
           fill="none"
-          class="drop-shadow-[0_3px_6px_rgba(0,0,0,0.55)]"
+          class="drop-shadow-[0_2px_4px_rgba(0,0,0,0.28)]"
         >
           <path
             d="M4 3L18.5 11.4L11.7 13.1L8.9 19.6L4 3Z"
-            fill={pointerGrabbing ? "#818cf8" : "#ffffff"}
-            stroke="#09090b"
-            stroke-width="1.6"
+            fill={pointerGrabbing ? "#555555" : "#1c1c1c"}
+            stroke="#ffffff"
+            stroke-width="1.8"
             stroke-linejoin="round"
           />
         </svg>
@@ -1290,17 +1273,17 @@
 
   <!-- Live Keystroke & Layer HUD Strip -->
   <div
-    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-3.5 py-2.5 text-xs"
+    class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line-soft)] pt-2.5 text-xs"
   >
-    <div class="flex items-center gap-2 min-w-0">
+    <div class="flex min-w-0 items-center gap-2">
       <span
-        class="h-2 w-2 shrink-0 rounded-full {isDemoRunning
-          ? 'bg-indigo-500'
+        class="h-1.5 w-1.5 shrink-0 rounded-full {isDemoRunning
+          ? 'bg-[#2c2c2c]'
           : runtime
-            ? 'bg-emerald-500'
-            : 'bg-zinc-400'}"
+            ? 'bg-[#444444]'
+            : 'bg-[#b5b5b5]'}"
       ></span>
-      <span class="truncate text-[var(--site-text-secondary)]">
+      <span class="truncate text-[var(--ink-secondary)]">
         {#if isDemoRunning}
           {t("sandbox.hint.demo")}
         {:else if runtime && activeAction === "drag" && dragStartPoint}
@@ -1316,7 +1299,7 @@
     <div class="flex flex-wrap items-center gap-2">
       {#if currentStep}
         <span
-          class="rounded-md bg-[var(--site-bg-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--site-text-secondary)]"
+          class="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-secondary)]"
         >
           {#if currentStep.mode === "combo" && currentStep.stage === 0}
             {t("hud.layerComboCol", { layer: currentStep.layerIndex + 1 })}
@@ -1334,7 +1317,7 @@
             <kbd class="site-kbd">{keyLabel}</kbd>
           {/each}
         {:else}
-          <span class="text-[11px] text-[var(--site-text-muted)]">
+          <span class="font-mono text-[11px] text-[var(--ink-quiet)]">
             {t("hud.keysEmpty")}
           </span>
         {/if}
@@ -1345,20 +1328,20 @@
 
 <style>
   .sandbox-ripple {
-    width: 14px;
-    height: 14px;
-    animation: sandbox-ripple-out 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    width: 12px;
+    height: 12px;
+    animation: sandbox-ripple-out 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   @keyframes sandbox-ripple-out {
     0% {
-      width: 12px;
-      height: 12px;
-      opacity: 0.95;
+      width: 10px;
+      height: 10px;
+      opacity: 0.85;
     }
     100% {
-      width: 56px;
-      height: 56px;
+      width: 48px;
+      height: 48px;
       opacity: 0;
     }
   }

@@ -146,7 +146,7 @@
       nextTimer = setTimeout(() => {
         nextTimer = null;
         startRound(hasFocus);
-      }, 520);
+      }, 460);
       return;
     }
 
@@ -156,7 +156,7 @@
       nextTimer = setTimeout(() => {
         nextTimer = null;
         startRound(hasFocus);
-      }, 360);
+      }, 320);
     }
   }
 
@@ -187,78 +187,66 @@
 <div class="space-y-3">
   <!-- Metrics + Controls Bar -->
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-2 text-xs">
-      <div
-        class="flex items-center gap-1.5 rounded-lg border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-2.5 py-1.5"
-      >
-        <span class="text-[var(--site-text-muted)]"
-          >{t("playground.stat.hits")}</span
-        >
-        <span class="font-mono font-bold">{hits}</span>
+    <div
+      class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]"
+    >
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--ink-quiet)]">{t("playground.stat.hits")}</span>
+        <span class="font-semibold text-[var(--ink)]">{hits}</span>
       </div>
-      <div
-        class="flex items-center gap-1.5 rounded-lg border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-2.5 py-1.5"
-      >
-        <span class="text-[var(--site-text-muted)]"
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--ink-quiet)]"
           >{t("playground.stat.accuracy")}</span
         >
-        <span class="font-mono font-bold">
+        <span class="font-semibold text-[var(--ink)]">
           {accuracy === null ? "—" : `${accuracy}%`}
         </span>
       </div>
-      <div
-        class="flex items-center gap-1.5 rounded-lg border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-2.5 py-1.5"
-      >
-        <span class="text-[var(--site-text-muted)]"
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--ink-quiet)]"
           >{t("playground.stat.streak")}</span
         >
-        <span class="font-mono font-bold">{streak}</span>
+        <span class="font-semibold text-[var(--ink)]">{streak}</span>
       </div>
-      <div
-        class="flex items-center gap-1.5 rounded-lg border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-2.5 py-1.5"
-      >
-        <span class="text-[var(--site-text-muted)]"
-          >{t("playground.stat.avg")}</span
-        >
-        <span class="font-mono font-bold">
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--ink-quiet)]">{t("playground.stat.avg")}</span>
+        <span class="font-semibold text-[var(--ink)]">
           {avgMs === null ? "—" : `${(avgMs / 1000).toFixed(2)}s`}
         </span>
       </div>
       {#if bestHitMs !== null}
-        <div
-          class="hidden sm:flex items-center gap-1.5 rounded-lg border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-2.5 py-1.5"
-        >
-          <span class="text-[var(--site-text-muted)]"
+        <div class="hidden sm:flex items-center gap-1.5">
+          <span class="text-[var(--ink-quiet)]"
             >{t("playground.stat.best")}</span
           >
-          <span class="font-mono font-bold"
-            >{(bestHitMs / 1000).toFixed(2)}s</span
-          >
+          <span class="font-semibold text-[var(--ink)]">
+            {(bestHitMs / 1000).toFixed(2)}s
+          </span>
         </div>
       {/if}
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <label
-        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-2.5 py-1.5 text-xs font-medium"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]"
       >
         <input
           type="checkbox"
           bind:checked={showHints}
-          class="h-3.5 w-3.5 accent-[var(--site-accent)]"
+          class="h-3.5 w-3.5 accent-[#444444]"
         />
         <span>{t("playground.showHints")}</span>
       </label>
       <button
         type="button"
-        class="site-btn h-8 px-2.5 text-xs"
+        class="site-btn h-7 px-2.5 text-[11px]"
         onclick={() => startRound(true)}
       >
         {t("playground.nextTarget")}
       </button>
       <button
         type="button"
-        class="site-btn h-8 px-2.5 text-xs"
+        class="site-btn h-7 px-2.5 text-[11px]"
         onclick={resetStats}
       >
         {t("playground.resetStats")}
@@ -266,7 +254,7 @@
     </div>
   </div>
 
-  <!-- 16:9 Interactive Playground Board -->
+  <!-- 16:9 Light Architectural Playground Board -->
   <div
     bind:this={boardEl}
     role="button"
@@ -280,15 +268,15 @@
       hasFocus = false;
     }}
     onkeydown={handleKeydown}
-    class="relative aspect-[16/9] w-full select-none overflow-hidden rounded-2xl border transition outline-none {hasFocus
-      ? 'border-[var(--site-accent)] ring-4 ring-[var(--site-ring)]'
-      : 'border-[var(--site-border)]'}"
-    style="background: radial-gradient(circle at 25% 20%, #262936 0%, #151720 55%, #0e1017 100%);"
+    class="relative aspect-[16/9] w-full select-none overflow-hidden rounded-[4px] border transition outline-none {hasFocus
+      ? 'border-[#666666] ring-2 ring-[var(--ring)]'
+      : 'border-[var(--line)]'}"
+    style="background:#eaeaea;"
   >
-    <!-- Subtle geometric wallpaper dots -->
+    <!-- Subtle drafting paper grid -->
     <div
-      class="pointer-events-none absolute inset-0 opacity-25"
-      style="background-image: radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px); background-size: 28px 28px;"
+      class="pointer-events-none absolute inset-0"
+      style="background-image:linear-gradient(to right, rgba(0,0,0,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.04) 1px, transparent 1px);background-size:40px 40px;"
     ></div>
 
     <!-- Target Bubble -->
@@ -297,16 +285,16 @@
         class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white transition-all duration-150"
         style={`${bubblePositionStyle(challenge)}background:${
           outcome === "success"
-            ? "rgba(34, 197, 94, 0.94)"
+            ? "#2d7a53"
             : outcome === "miss"
-              ? "rgba(244, 63, 94, 0.9)"
-              : "rgba(251, 191, 36, 0.95)"
+              ? "#c2414b"
+              : "#e59a1a"
         };box-shadow:${
           outcome === "success"
-            ? "0 0 0 10px rgba(34, 197, 94, 0.25), 0 0 28px rgba(34, 197, 94, 0.55)"
+            ? "0 0 0 8px rgba(45, 122, 83, 0.22)"
             : outcome === "miss"
-              ? "0 0 0 10px rgba(244, 63, 94, 0.22)"
-              : "0 0 0 8px rgba(245, 158, 11, 0.24), 0 8px 24px rgba(0, 0, 0, 0.45)"
+              ? "0 0 0 8px rgba(194, 65, 75, 0.22)"
+              : "0 0 0 7px rgba(229, 154, 26, 0.22)"
         };`}
       ></div>
     {/if}
@@ -323,9 +311,9 @@
     <!-- Landing Click Marker -->
     {#if landingPoint}
       <div
-        class="pointer-events-none absolute z-20 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg"
+        class="pointer-events-none absolute z-20 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow"
         style={`${landingStyle(landingPoint)}background:${
-          outcome === "success" ? "#22c55e" : "#f43f5e"
+          outcome === "success" ? "#2d7a53" : "#c2414b"
         };`}
       ></div>
     {/if}
@@ -336,12 +324,12 @@
         class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
       >
         <div
-          class="rounded-xl border px-5 py-3 text-sm font-semibold text-white backdrop-blur-md shadow-2xl"
+          class="rounded-[4px] border px-4 py-2 text-xs font-medium tracking-wide shadow-sm backdrop-blur-md"
           style={outcome === "success"
-            ? "background: rgba(22, 163, 74, 0.82); border-color: rgba(134, 239, 172, 0.5);"
+            ? "background:rgba(247,247,247,0.94);border-color:#2d7a53;color:#225c3e;"
             : outcome === "miss"
-              ? "background: rgba(225, 29, 72, 0.82); border-color: rgba(253, 164, 175, 0.5);"
-              : "background: rgba(15, 15, 20, 0.78); border-color: rgba(255, 255, 255, 0.18);"}
+              ? "background:rgba(247,247,247,0.94);border-color:#c2414b;color:#992e36;"
+              : "background:rgba(247,247,247,0.92);border-color:#bbbbbb;color:#2c2c2c;"}
         >
           {#if outcome === "success"}
             {t("playground.hit")}
@@ -359,15 +347,15 @@
 
   <!-- Keystroke Trail + Target Hint Strip -->
   <div
-    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-3.5 py-2.5 text-xs"
+    class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line-soft)] pt-2.5 text-xs"
   >
     <div class="flex items-center gap-2">
       <span
-        class="h-2 w-2 rounded-full {hasFocus
-          ? 'bg-emerald-500'
-          : 'bg-zinc-400'}"
+        class="h-1.5 w-1.5 rounded-full {hasFocus
+          ? 'bg-[#333333]'
+          : 'bg-[#b5b5b5]'}"
       ></span>
-      <span class="text-[var(--site-text-secondary)]">
+      <span class="text-[var(--ink-secondary)]">
         {hasFocus ? t("playground.listening") : t("playground.clickToFocus")}
       </span>
     </div>
@@ -383,10 +371,10 @@
 
       {#if showHints && challenge}
         <div
-          class="flex items-center gap-1.5 pl-2 border-l border-[var(--site-border)]"
+          class="flex items-center gap-1.5 border-l border-[var(--line)] pl-2.5"
         >
-          <span class="text-[var(--site-text-muted)]">
-            {t("playground.hintKeysLabel")}:
+          <span class="font-mono text-[11px] text-[var(--ink-quiet)]">
+            {t("playground.hintKeysLabel")}
           </span>
           {#each challenge.keys as key, idx (idx)}
             <kbd

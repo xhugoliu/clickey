@@ -341,7 +341,7 @@ async function main() {
     if (args.sampleDir) {
       // Save representative keyframes for quick visual QA
       const sampleTargets = [
-        0, 800, 1750, 2500, 3550, 5250, 7350, 8550, 9450, 10200,
+        0, 420, 820, 1100, 1560, 2600, 3500, 4100, 4520, 5050,
       ];
       for (const targetMs of sampleTargets) {
         const nearest = frameFiles.reduce((best, item) =>
@@ -432,12 +432,16 @@ async function main() {
     }
     server.closeAllConnections?.();
     server.close();
-    fs.rmSync(tempRoot, {
-      recursive: true,
-      force: true,
-      maxRetries: 5,
-      retryDelay: 100,
-    });
+    try {
+      fs.rmSync(tempRoot, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
+    } catch {
+      // Ignore transient Chrome background flush in OS temp dir
+    }
   }
 }
 

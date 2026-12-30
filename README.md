@@ -6,9 +6,9 @@
 
 用分层网格和肌肉记忆，减少手腕在鼠标与键盘之间来回切换。
 
-> **[在线体验（GitHub Pages）](https://xhugoliu.github.io/clickey/)** — 无需安装，直接在浏览器里试用模拟桌面沙盒与气泡练习。
-
 ![Clickey 交互演示](./screenshots/clickey-demo.webp)
+
+<p align="center"><a href="https://xhugoliu.github.io/clickey/">在线体验 ↗</a></p>
 
 ## 功能概览
 
@@ -160,9 +160,9 @@ GitHub Actions 会强校验标签与 5 个版本文件一致，测试并构建 A
 
 Use layered grids and muscle memory to reduce back-and-forth switching between keyboard and mouse.
 
-> **[Try Clickey Online (GitHub Pages)](https://xhugoliu.github.io/clickey/)** — try the interactive desktop sandbox and bubble playground right in your browser without installing anything.
-
 ![Clickey Demo](./screenshots/clickey-demo.webp)
+
+<p align="center"><a href="https://xhugoliu.github.io/clickey/">Try Online ↗</a></p>
 
 ## Highlights
 

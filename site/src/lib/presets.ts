@@ -2,14 +2,14 @@ import type { AppConfig, Layer } from "$lib/core";
 import rawDefaultConfig from "$lib/shared/default-config.json";
 
 export type LayerPresetId = "default" | "grid3x3" | "compact";
-export type PaletteId = "classic" | "midnight" | "amber";
+export type PaletteId = "classic" | "paper" | "graphite";
 
 export interface PaletteOption {
   id: PaletteId;
   maskColor: string;
   lineColor: string;
   textColor: string;
-  swatch: string;
+  alpha: number;
 }
 
 export const PALETTES: PaletteOption[] = [
@@ -18,21 +18,21 @@ export const PALETTES: PaletteOption[] = [
     maskColor: "#000000",
     lineColor: "#ffffff",
     textColor: "#ffffff",
-    swatch: "#18181b",
+    alpha: 120,
   },
   {
-    id: "midnight",
-    maskColor: "#061121",
-    lineColor: "#38bdf8",
-    textColor: "#e0f2fe",
-    swatch: "#0c4a6e",
+    id: "paper",
+    maskColor: "#eeeeee",
+    lineColor: "#555555",
+    textColor: "#2c2c2c",
+    alpha: 185,
   },
   {
-    id: "amber",
-    maskColor: "#140e05",
-    lineColor: "#fbbf24",
-    textColor: "#fef3c7",
-    swatch: "#78350f",
+    id: "graphite",
+    maskColor: "#26282b",
+    lineColor: "#e4e4e7",
+    textColor: "#fafafa",
+    alpha: 128,
   },
 ];
 
@@ -65,7 +65,6 @@ export function cloneConfig(config: AppConfig): AppConfig {
 
 export function createBaseSiteConfig(): AppConfig {
   const cfg = cloneConfig(DEFAULT_CONFIG);
-  // Keep default desktop 5-action cycle enabled in the web sandbox
   cfg.mouse.actionCycle = ["left", "right", "middle", "moveOnly", "drag"];
   cfg.mouse.disabledActions = [];
   return cfg;
@@ -123,5 +122,6 @@ export function applyPaletteToConfig(
   next.overlay.maskColor = palette.maskColor;
   next.overlay.lineColor = palette.lineColor;
   next.overlay.textColor = palette.textColor;
+  next.overlay.alpha = palette.alpha;
   return next;
 }

@@ -55,17 +55,25 @@
 
   const paletteKeys: Record<PaletteId, SiteMessageKey> = {
     classic: "config.palette.classic",
-    midnight: "config.palette.midnight",
-    amber: "config.palette.amber",
+    paper: "config.palette.paper",
+    graphite: "config.palette.graphite",
   };
 </script>
 
-<div class="site-card-flat rounded-xl p-4 sm:p-5">
+<div class="site-frame-soft rounded-[4px] p-4 sm:p-5">
   <div
-    class="flex items-center justify-between gap-3 pb-3 border-b border-[var(--site-border)]"
+    class="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-3"
   >
-    <h3 class="text-sm font-semibold tracking-tight">{t("config.title")}</h3>
-    <button type="button" class="site-btn h-7 px-2.5 text-xs" onclick={onReset}>
+    <h3
+      class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--ink-secondary)]"
+    >
+      {t("config.title")}
+    </h3>
+    <button
+      type="button"
+      class="site-link cursor-pointer border-0 bg-transparent p-0"
+      onclick={onReset}
+    >
       {t("config.reset")}
     </button>
   </div>
@@ -74,28 +82,29 @@
     <!-- Layer Preset -->
     <div class="space-y-2">
       <div
-        class="text-xs font-semibold uppercase tracking-wider text-[var(--site-text-muted)]"
+        class="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-quiet)]"
       >
         {t("config.presetLabel")}
       </div>
-      <div class="grid gap-2">
+      <div class="grid gap-1.5">
         {#each presetItems as item (item.id)}
           <button
             type="button"
-            class="rounded-lg border px-3 py-2 text-left transition {preset ===
+            class="rounded-[4px] border px-3 py-2 text-left transition {preset ===
             item.id
-              ? 'border-[var(--site-accent)] bg-[var(--site-bg-subtle)]'
-              : 'border-[var(--site-border)] hover:border-[var(--site-border-strong)]'}"
+              ? 'border-[#666666] bg-[var(--surface-card)]'
+              : 'border-[var(--line)] bg-transparent hover:border-[var(--line-strong)]'}"
             onclick={() => onSelectPreset(item.id)}
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold">{t(item.titleKey)}</span>
+              <span class="text-xs font-medium text-[var(--ink)]">
+                {t(item.titleKey)}
+              </span>
               {#if preset === item.id}
-                <span class="h-2 w-2 rounded-full bg-[var(--site-accent)]"
-                ></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-[#444444]"></span>
               {/if}
             </div>
-            <p class="mt-0.5 text-[11px] text-[var(--site-text-muted)]">
+            <p class="mt-0.5 text-[11px] text-[var(--ink-quiet)]">
               {t(item.descKey)}
             </p>
           </button>
@@ -107,27 +116,29 @@
     <div class="space-y-4">
       <div class="space-y-2">
         <div
-          class="text-xs font-semibold uppercase tracking-wider text-[var(--site-text-muted)]"
+          class="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-quiet)]"
         >
           {t("config.paletteLabel")}
         </div>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-3 gap-1.5">
           {#each PALETTES as item (item.id)}
             <button
               type="button"
-              class="flex flex-col items-center gap-1.5 rounded-lg border px-2 py-2 text-center transition {palette ===
+              class="flex flex-col items-center gap-1.5 rounded-[4px] border px-2 py-2 text-center transition {palette ===
               item.id
-                ? 'border-[var(--site-accent)] bg-[var(--site-bg-subtle)]'
-                : 'border-[var(--site-border)] hover:border-[var(--site-border-strong)]'}"
+                ? 'border-[#666666] bg-[var(--surface-card)]'
+                : 'border-[var(--line)] bg-transparent hover:border-[var(--line-strong)]'}"
               onclick={() => onSelectPalette(item.id)}
             >
               <span
-                class="flex h-5 w-8 items-center justify-center rounded border text-[10px] font-bold"
+                class="flex h-5 w-8 items-center justify-center rounded-[2px] border font-mono text-[10px] font-semibold"
                 style={`background:${item.maskColor};border-color:${item.lineColor};color:${item.textColor};`}
               >
                 QY
               </span>
-              <span class="text-[11px] font-medium leading-tight">
+              <span
+                class="text-[11px] leading-tight text-[var(--ink-secondary)]"
+              >
                 {t(paletteKeys[item.id])}
               </span>
             </button>
@@ -135,55 +146,59 @@
         </div>
       </div>
 
-      <label class="block space-y-1.5">
+      <label class="block space-y-1">
         <div class="flex items-center justify-between text-xs">
-          <span class="font-medium text-[var(--site-text-secondary)]">
+          <span class="text-[var(--ink-secondary)]">
             {t("config.alphaLabel")}
           </span>
-          <span class="font-mono text-[var(--site-text-muted)]">
+          <span class="font-mono text-[11px] text-[var(--ink-quiet)]">
             {Math.round((config.overlay.alpha / 255) * 100)}%
           </span>
         </div>
         <input
           type="range"
           min="45"
-          max="220"
+          max="225"
           step="5"
           value={config.overlay.alpha}
           oninput={(event) =>
             onChangeAlpha(
               Number((event.currentTarget as HTMLInputElement).value),
             )}
-          class="site-range h-1.5 w-full cursor-pointer"
+          class="site-range"
         />
       </label>
     </div>
 
     <!-- Toggles -->
-    <div class="space-y-2.5">
+    <div class="space-y-1.5">
       <div
-        class="text-xs font-semibold uppercase tracking-wider text-[var(--site-text-muted)]"
+        class="mb-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-quiet)]"
       >
         {t("config.optionsLabel")}
       </div>
 
       <label
-        class="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--site-border)] px-3 py-2.5"
+        class="flex cursor-pointer items-center justify-between rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)] px-3 py-2"
       >
-        <span class="text-xs font-medium">{t("config.showGrid")}</span>
+        <span class="text-xs text-[var(--ink-secondary)]">
+          {t("config.showGrid")}
+        </span>
         <input
           type="checkbox"
           checked={config.overlay.showGrid}
           onchange={(event) =>
             onToggleGrid((event.currentTarget as HTMLInputElement).checked)}
-          class="h-4 w-4 accent-[var(--site-accent)]"
+          class="h-3.5 w-3.5 accent-[#444444]"
         />
       </label>
 
       <label
-        class="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--site-border)] px-3 py-2.5"
+        class="flex cursor-pointer items-center justify-between rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)] px-3 py-2"
       >
-        <span class="text-xs font-medium">{t("config.showDiagonals")}</span>
+        <span class="text-xs text-[var(--ink-secondary)]">
+          {t("config.showDiagonals")}
+        </span>
         <input
           type="checkbox"
           checked={config.overlay.showDiagonals}
@@ -191,14 +206,16 @@
             onToggleDiagonals(
               (event.currentTarget as HTMLInputElement).checked,
             )}
-          class="h-4 w-4 accent-[var(--site-accent)]"
+          class="h-3.5 w-3.5 accent-[#444444]"
         />
       </label>
 
       <label
-        class="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--site-border)] px-3 py-2.5"
+        class="flex cursor-pointer items-center justify-between rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)] px-3 py-2"
       >
-        <span class="text-xs font-medium">{t("config.smoothMove")}</span>
+        <span class="text-xs text-[var(--ink-secondary)]">
+          {t("config.smoothMove")}
+        </span>
         <input
           type="checkbox"
           checked={config.mouse.smoothMove}
@@ -206,7 +223,7 @@
             onToggleSmoothMove(
               (event.currentTarget as HTMLInputElement).checked,
             )}
-          class="h-4 w-4 accent-[var(--site-accent)]"
+          class="h-3.5 w-3.5 accent-[#444444]"
         />
       </label>
     </div>

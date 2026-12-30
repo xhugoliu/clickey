@@ -39,6 +39,16 @@
   let canvasWidth = $state(0);
   let canvasHeight = $state(0);
 
+  function isLightHex(color: string): boolean {
+    if (!color.startsWith("#") || color.length !== 7) {
+      return false;
+    }
+    const r = Number.parseInt(color.slice(1, 3), 16);
+    const g = Number.parseInt(color.slice(3, 5), 16);
+    const b = Number.parseInt(color.slice(5, 7), 16);
+    return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+  }
+
   function withAlpha(color: string, alpha: number, fallback: string): string {
     if (!color.startsWith("#")) {
       return fallback;
@@ -328,8 +338,13 @@
     ctx.font = `700 ${fontPx.toFixed(1)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.68)";
-    ctx.shadowBlur = 4;
+    if (isLightHex(config.overlay.maskColor)) {
+      ctx.shadowColor = "rgba(255, 255, 255, 0.72)";
+      ctx.shadowBlur = 2;
+    } else {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.62)";
+      ctx.shadowBlur = 4;
+    }
 
     for (let index = 0; index < display.keys.length; index += 1) {
       const row = Math.floor(index / display.cols);
@@ -358,17 +373,18 @@
       const pillX = (cssWidth - pillW) / 2;
       const pillY = (cssHeight - pillH) / 2;
 
+      const lightMask = isLightHex(config.overlay.maskColor);
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
       ctx.fillStyle = withAlpha(
         config.overlay.maskColor,
-        0.56,
+        lightMask ? 0.88 : 0.56,
         "rgba(0, 0, 0, 0.56)",
       );
       ctx.fill();
       ctx.strokeStyle = withAlpha(
         config.overlay.lineColor,
-        0.24,
+        lightMask ? 0.42 : 0.24,
         "rgba(255, 255, 255, 0.24)",
       );
       ctx.lineWidth = 1;

@@ -15,7 +15,7 @@
   const DEMO_REGION: Region = { x: 0, y: 0, width: 1200, height: 675 };
   const config = createBaseSiteConfig();
 
-  // Exact target coordinates matching the fixed 1200x675 mock workspace below
+  // Exact target coordinates matching the fixed 1200x675 light workspace below
   const TASK1_TARGET: Point = { x: 265, y: 199 };
   const DRAG_CARD_TARGET: Point = { x: 678, y: 248 };
   const DONE_DROP_TARGET: Point = { x: 965, y: 252 };
@@ -57,12 +57,11 @@
     return key.length === 1 ? key.toUpperCase() : key;
   }
 
-  // Timeline constants (ms) — total 10800ms seamless loop
-  const TOTAL_MS = 10800;
+  // Brisk daily-driver tempo (~2x faster than initial draft): 5.40s seamless loop
+  const TOTAL_MS = 5400;
 
   let timeMs = $state(0);
 
-  // Expose deterministic frame driver for headless Chrome CDP capture
   type DemoWindow = Window & {
     __DEMO_TOTAL_MS__?: number;
     __DEMO_SCHEDULE__?: Array<{ t: number; d: number }>;
@@ -70,36 +69,34 @@
   };
 
   function buildFrameSchedule(): Array<{ t: number; d: number }> {
-    // Variable frame rate: crisp 24fps during pointer/drag motion, 20fps during
-    // grid crops/fades, and single held frames during reading pauses.
     const segments: Array<{ start: number; end: number; stepMs: number }> = [
-      { start: 0, end: 520, stepMs: 0 }, // Idle hold
-      { start: 520, end: 720, stepMs: 50 }, // Overlay fade-in + keycap pop
-      { start: 720, end: 1220, stepMs: 0 }, // Read 15x15 grid + Left Click pill
-      { start: 1220, end: 1440, stepMs: 55 }, // Action pill fade-out
-      { start: 1440, end: 1620, stepMs: 45 }, // Col crop animation
-      { start: 1620, end: 2120, stepMs: 0 }, // Hold column strip
-      { start: 2120, end: 2300, stepMs: 45 }, // Row crop -> Layer 2 3x5
-      { start: 2300, end: 2920, stepMs: 0 }, // Hold Layer 2 over Task 1
-      { start: 2920, end: 3880, stepMs: 40 }, // Overlay out + Bezier glide + ripple + check
-      { start: 3880, end: 4520, stepMs: 0 }, // Hold checked task
-      { start: 4520, end: 4720, stepMs: 50 }, // Overlay fade-in for Scene 2
-      { start: 4720, end: 4960, stepMs: 0 }, // Brief hold before Enter
-      { start: 4960, end: 5160, stepMs: 50 }, // Enter -> Drag · Start badge
-      { start: 5160, end: 5620, stepMs: 0 }, // Read Drag · Start
-      { start: 5620, end: 5800, stepMs: 45 }, // Drag Start col crop
-      { start: 5800, end: 6260, stepMs: 0 }, // Hold col strip
-      { start: 6260, end: 6440, stepMs: 45 }, // Drag Start row crop
-      { start: 6440, end: 6920, stepMs: 0 }, // Hold over card
-      { start: 6920, end: 7160, stepMs: 60 }, // Space -> Drag · End reset + dashed line
-      { start: 7160, end: 7680, stepMs: 0 }, // Read Drag · End + dashed preview
-      { start: 7680, end: 7860, stepMs: 45 }, // Drag End col crop (dashed line moves!)
-      { start: 7860, end: 8280, stepMs: 0 }, // Hold col strip
-      { start: 8280, end: 8460, stepMs: 45 }, // Drag End row crop onto Done zone
-      { start: 8460, end: 8880, stepMs: 0 }, // Hold locked onto Done zone
-      { start: 8880, end: 10040, stepMs: 40 }, // Overlay out + glide + grab + drag + drop ripple
-      { start: 10040, end: 10620, stepMs: 0 }, // Hold completed board
-      { start: 10620, end: 10800, stepMs: 60 }, // Smooth loop reset fade
+      { start: 0, end: 260, stepMs: 0 }, // Idle light desktop
+      { start: 260, end: 340, stepMs: 40 }, // Overlay snap-in
+      { start: 340, end: 560, stepMs: 0 }, // Read 15x15 grid + Left Click pill
+      { start: 560, end: 680, stepMs: 40 }, // Action pill fade-out
+      { start: 680, end: 760, stepMs: 40 }, // Column crop
+      { start: 760, end: 940, stepMs: 0 }, // Hold column strip
+      { start: 940, end: 1020, stepMs: 40 }, // Row crop -> Layer 2 3x5
+      { start: 1020, end: 1240, stepMs: 0 }, // Hold Layer 2 over Task 1
+      { start: 1240, end: 1760, stepMs: 35 }, // Overlay out + brisk Bezier glide + click ripple
+      { start: 1760, end: 2240, stepMs: 0 }, // Hold checked Task 1
+      { start: 2240, end: 2320, stepMs: 40 }, // Overlay snap-in for Scene 2
+      { start: 2320, end: 2440, stepMs: 0 }, // Brief beat before Enter
+      { start: 2440, end: 2520, stepMs: 40 }, // Enter -> Drag · Start
+      { start: 2520, end: 2800, stepMs: 0 }, // Read Drag · Start
+      { start: 2800, end: 2880, stepMs: 40 }, // Drag Start col crop
+      { start: 2880, end: 3040, stepMs: 0 }, // Hold col strip
+      { start: 3040, end: 3120, stepMs: 40 }, // Drag Start row crop
+      { start: 3120, end: 3300, stepMs: 0 }, // Hold over card
+      { start: 3300, end: 3400, stepMs: 50 }, // Space -> Drag · End reset + dashed line
+      { start: 3400, end: 3720, stepMs: 0 }, // Read Drag · End + dashed preview
+      { start: 3720, end: 3800, stepMs: 40 }, // Drag End col crop (dashed line moves)
+      { start: 3800, end: 3960, stepMs: 0 }, // Hold col strip
+      { start: 3960, end: 4040, stepMs: 40 }, // Drag End row crop onto Done zone
+      { start: 4040, end: 4220, stepMs: 0 }, // Hold locked on Done zone
+      { start: 4220, end: 4900, stepMs: 35 }, // Overlay out + glide + grab + drag + drop ripple
+      { start: 4900, end: 5280, stepMs: 0 }, // Hold completed board
+      { start: 5280, end: 5400, stepMs: 40 }, // Crisp loop reset fade
     ];
 
     const frames: Array<{ t: number; d: number }> = [];
@@ -127,7 +124,6 @@
     };
   });
 
-  // Pure derived snapshot of the entire scene at `timeMs`
   const scene = $derived.by(() => {
     const t = timeMs;
 
@@ -141,12 +137,7 @@
 
     let pointerPos: Point = IDLE_POINTER;
     let pointerGrabbing = false;
-    let ripple: {
-      x: number;
-      y: number;
-      progress: number;
-      color: string;
-    } | null = null;
+    let ripple: { x: number; y: number; progress: number } | null = null;
 
     let task1Done = false;
     let task1Flash = 0;
@@ -158,31 +149,27 @@
     let hudKeys: Array<{ label: string; fresh: boolean }> = [];
     let resetVeilOpacity = 0;
 
-    // --- Scene 1: Precision Left Click (0 .. 4520ms) ---
-    if (t >= 520 && t < 3060) {
+    // --- Scene 1: Precision Left Click (0 .. 2240ms) ---
+    if (t >= 260 && t < 1310) {
       activeAction = "left";
-      if (t < 720) {
-        overlayOpacity = easeOutCubic((t - 520) / 200);
-      } else if (t >= 2920) {
-        overlayOpacity = 1 - easeOutCubic((t - 2920) / 140);
+      if (t < 330) {
+        overlayOpacity = easeOutCubic((t - 260) / 70);
+      } else if (t >= 1240) {
+        overlayOpacity = 1 - easeOutCubic((t - 1240) / 70);
       } else {
         overlayOpacity = 1;
       }
 
-      if (t < 1440) {
+      if (t < 680) {
         runtime = clickStates[0];
         displayRegion = clickStates[0].region;
-        hudPhase = "Layer 1 · Column";
-        hudKeys = [{ label: "⌘ ;", fresh: t < 740 }];
+        hudPhase = "Layer 1 · Col";
+        hudKeys = [{ label: "⌘ ;", fresh: t < 380 }];
         actionHintText = "Left Click";
-        if (t < 1220) {
-          actionHintOpacity = 1;
-        } else {
-          actionHintOpacity = 1 - easeOutCubic((t - 1220) / 200);
-        }
-      } else if (t < 2120) {
+        actionHintOpacity = t < 560 ? 1 : 1 - easeOutCubic((t - 560) / 110);
+      } else if (t < 940) {
         runtime = clickStates[1];
-        const p = clamp((t - 1440) / 160, 0, 1);
+        const p = clamp((t - 680) / 80, 0, 1);
         displayRegion = interpolateRegion(
           clickStates[0].region,
           clickStates[1].region,
@@ -191,21 +178,21 @@
         hudPhase = "Layer 1 · Row";
         hudKeys = [
           { label: "⌘ ;", fresh: false },
-          { label: fmtKey(clickPlan.keys[0]), fresh: t < 1640 },
+          { label: fmtKey(clickPlan.keys[0]), fresh: t < 800 },
         ];
-      } else if (t < 2920) {
+      } else if (t < 1240) {
         runtime = clickStates[2];
-        const p = clamp((t - 2120) / 170, 0, 1);
+        const p = clamp((t - 940) / 80, 0, 1);
         displayRegion = interpolateRegion(
           clickStates[1].region,
           clickStates[2].region,
           p,
         );
-        hudPhase = "Layer 2 · Fine 3×5";
+        hudPhase = "Layer 2 · 3×5";
         hudKeys = [
           { label: "⌘ ;", fresh: false },
           { label: fmtKey(clickPlan.keys[0]), fresh: false },
-          { label: fmtKey(clickPlan.keys[1]), fresh: t < 2340 },
+          { label: fmtKey(clickPlan.keys[1]), fresh: t < 1060 },
         ];
       } else {
         runtime = clickStates[2];
@@ -220,74 +207,71 @@
       }
     }
 
-    // Scene 1 pointer movement & click feedback
-    if (t >= 2980 && t < 4520) {
-      const moveP = clamp((t - 2980) / 460, 0, 1);
+    if (t >= 1260 && t < 2240) {
+      const moveP = clamp((t - 1260) / 230, 0, 1);
       pointerPos = sampleCurvedPath(
         IDLE_POINTER,
         clickPlan.landingPoint,
         moveP,
-        { curveSpread: 0.12, bendSign: -1 },
+        { curveSpread: 0.1, bendSign: -1 },
       );
       hudPhase = "Left Click";
       hudKeys = [
         { label: "⌘ ;", fresh: false },
         { label: fmtKey(clickPlan.keys[0]), fresh: false },
         { label: fmtKey(clickPlan.keys[1]), fresh: false },
-        { label: fmtKey(clickPlan.keys[2] ?? "Space"), fresh: t < 3220 },
+        { label: fmtKey(clickPlan.keys[2] ?? "Space"), fresh: t < 1400 },
       ];
     }
-    if (t >= 3440 && t < 3860) {
+    if (t >= 1490 && t < 1750) {
       ripple = {
         x: clickPlan.landingPoint.x,
         y: clickPlan.landingPoint.y,
-        progress: clamp((t - 3440) / 420, 0, 1),
-        color: "#34d399",
+        progress: clamp((t - 1490) / 260, 0, 1),
       };
     }
-    if (t >= 3440 && t < 10720) {
+    if (t >= 1490 && t < 5350) {
       task1Done = true;
-      task1Flash = clamp(1 - (t - 3440) / 460, 0, 1);
+      task1Flash = clamp(1 - (t - 1490) / 260, 0, 1);
     }
 
-    // Keep pointer at Task 1 until Scene 2 execution starts
-    if (t >= 4520 && t < 8940) {
+    if (t >= 2240 && t < 4240) {
       pointerPos = clickPlan.landingPoint;
     }
 
-    // --- Scene 2: Two-Phase Drag (4520 .. 10800ms) ---
-    if (t >= 4520 && t < 9020) {
-      if (t < 4720) {
-        overlayOpacity = easeOutCubic((t - 4520) / 200);
-      } else if (t >= 8880) {
-        overlayOpacity = 1 - easeOutCubic((t - 8880) / 140);
+    // --- Scene 2: Two-Phase Drag (2240 .. 5400ms) ---
+    if (t >= 2240 && t < 4290) {
+      if (t < 2310) {
+        overlayOpacity = easeOutCubic((t - 2240) / 70);
+      } else if (t >= 4220) {
+        overlayOpacity = 1 - easeOutCubic((t - 4220) / 70);
       } else {
         overlayOpacity = 1;
       }
 
-      if (t < 4960) {
+      if (t < 2440) {
         activeAction = "left";
         runtime = dragStartStates[0];
         displayRegion = dragStartStates[0].region;
         actionHintText = "Left Click";
         actionHintOpacity = 1;
         hudPhase = "Activate";
-        hudKeys = [{ label: "⌘ ;", fresh: t < 4740 }];
-      } else if (t < 5620) {
+        hudKeys = [{ label: "⌘ ;", fresh: t < 2350 }];
+      } else if (t < 2800) {
         activeAction = "drag";
         runtime = dragStartStates[0];
         displayRegion = dragStartStates[0].region;
         actionHintText = "Drag · Start";
-        actionHintOpacity = t < 5460 ? 1 : 1 - easeOutCubic((t - 5460) / 160);
-        hudPhase = "Switch → Drag";
+        actionHintOpacity = t < 2700 ? 1 : 1 - easeOutCubic((t - 2700) / 100);
+        hudPhase = "Mode · Drag";
         hudKeys = [
           { label: "⌘ ;", fresh: false },
-          { label: "Enter", fresh: t < 5180 },
+          { label: "Enter", fresh: t < 2560 },
         ];
-      } else if (t < 6260) {
+      } else if (t < 3040) {
         activeAction = "drag";
         runtime = dragStartStates[1];
-        const p = clamp((t - 5620) / 160, 0, 1);
+        const p = clamp((t - 2800) / 80, 0, 1);
         displayRegion = interpolateRegion(
           dragStartStates[0].region,
           dragStartStates[1].region,
@@ -296,46 +280,46 @@
         hudPhase = "Drag Start · Col";
         hudKeys = [
           { label: "Enter", fresh: false },
-          { label: fmtKey(dragStartPlan.keys[0]), fresh: t < 5840 },
+          { label: fmtKey(dragStartPlan.keys[0]), fresh: t < 2920 },
         ];
-      } else if (t < 6920) {
+      } else if (t < 3300) {
         activeAction = "drag";
         runtime = dragStartStates[2];
-        const p = clamp((t - 6260) / 160, 0, 1);
+        const p = clamp((t - 3040) / 80, 0, 1);
         displayRegion = interpolateRegion(
           dragStartStates[1].region,
           dragStartStates[2].region,
           p,
         );
-        hudPhase = "Drag Start · Direct";
+        hudPhase = "Drag Start · Row";
         hudKeys = [
           { label: "Enter", fresh: false },
           { label: fmtKey(dragStartPlan.keys[0]), fresh: false },
-          { label: fmtKey(dragStartPlan.keys[1]), fresh: t < 6470 },
+          { label: fmtKey(dragStartPlan.keys[1]), fresh: t < 3160 },
         ];
-      } else if (t < 7680) {
+      } else if (t < 3720) {
         activeAction = "drag";
         dragStartPoint = dragStartPlan.landingPoint;
         runtime = dragEndStates[0];
-        const p = clamp((t - 6920) / 170, 0, 1);
+        const p = clamp((t - 3300) / 90, 0, 1);
         displayRegion = interpolateRegion(
           dragStartStates[2].region,
           dragEndStates[0].region,
           p,
         );
         actionHintText = "Drag · End";
-        actionHintOpacity = t < 7520 ? 1 : 1 - easeOutCubic((t - 7520) / 160);
+        actionHintOpacity = t < 3620 ? 1 : 1 - easeOutCubic((t - 3620) / 100);
         hudPhase = "Drag · Phase 2";
         hudKeys = [
           { label: fmtKey(dragStartPlan.keys[0]), fresh: false },
           { label: fmtKey(dragStartPlan.keys[1]), fresh: false },
-          { label: "Space", fresh: t < 7160 },
+          { label: "Space", fresh: t < 3420 },
         ];
-      } else if (t < 8280) {
+      } else if (t < 3960) {
         activeAction = "drag";
         dragStartPoint = dragStartPlan.landingPoint;
         runtime = dragEndStates[1];
-        const p = clamp((t - 7680) / 160, 0, 1);
+        const p = clamp((t - 3720) / 80, 0, 1);
         displayRegion = interpolateRegion(
           dragEndStates[0].region,
           dragEndStates[1].region,
@@ -344,13 +328,13 @@
         hudPhase = "Drag End · Col";
         hudKeys = [
           { label: "Space", fresh: false },
-          { label: fmtKey(dragEndPlan.keys[0]), fresh: t < 7900 },
+          { label: fmtKey(dragEndPlan.keys[0]), fresh: t < 3840 },
         ];
-      } else if (t < 8880) {
+      } else if (t < 4220) {
         activeAction = "drag";
         dragStartPoint = dragStartPlan.landingPoint;
         runtime = dragEndStates[2];
-        const p = clamp((t - 8280) / 160, 0, 1);
+        const p = clamp((t - 3960) / 80, 0, 1);
         displayRegion = interpolateRegion(
           dragEndStates[1].region,
           dragEndStates[2].region,
@@ -360,14 +344,14 @@
         hudKeys = [
           { label: "Space", fresh: false },
           { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
-          { label: fmtKey(dragEndPlan.keys[1]), fresh: t < 8500 },
+          { label: fmtKey(dragEndPlan.keys[1]), fresh: t < 4080 },
         ];
       } else {
         activeAction = "drag";
         dragStartPoint = dragStartPlan.landingPoint;
         runtime = dragEndStates[2];
         displayRegion = dragEndStates[2].region;
-        hudPhase = "Execute Drag";
+        hudPhase = "Drag";
         hudKeys = [
           { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
           { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
@@ -376,65 +360,61 @@
       }
     }
 
-    // Scene 2 pointer glide to card -> grab -> drag to Done -> drop
-    if (t >= 8940 && t < 9220) {
+    if (t >= 4240 && t < 4390) {
       activeAction = "drag";
-      const p = clamp((t - 8940) / 280, 0, 1);
+      const p = clamp((t - 4240) / 150, 0, 1);
       pointerPos = sampleCurvedPath(
         clickPlan.landingPoint,
         dragStartPlan.landingPoint,
         p,
         { curveSpread: 0.08, bendSign: -1 },
       );
-      hudPhase = "Dragging Card";
+      hudPhase = "Dragging";
       hudKeys = [
         { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
         { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
-        { label: "Space", fresh: t < 9120 },
+        { label: "Space", fresh: t < 4340 },
       ];
-    } else if (t >= 9220 && t < 9680) {
+    } else if (t >= 4390 && t < 4650) {
       activeAction = "drag";
-      const p = clamp((t - 9220) / 460, 0, 1);
+      const p = clamp((t - 4390) / 260, 0, 1);
       pointerPos = sampleCurvedPath(
         dragStartPlan.landingPoint,
         dragEndPlan.landingPoint,
         p,
-        { curveSpread: 0.14, bendSign: -1 },
+        { curveSpread: 0.12, bendSign: -1 },
       );
       pointerGrabbing = true;
       cardState = "dragging";
       dragGhostPos = pointerPos;
-      hudPhase = "Dragging Card";
+      hudPhase = "Dragging";
       hudKeys = [
         { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
         { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
         { label: "Space", fresh: false },
       ];
-    } else if (t >= 9680) {
+    } else if (t >= 4650) {
       activeAction = "drag";
       pointerPos = dragEndPlan.landingPoint;
       cardState = "done";
-      doneFlash = clamp(1 - (t - 9680) / 440, 0, 1);
-      hudPhase = "Dropped in Done";
+      doneFlash = clamp(1 - (t - 4650) / 260, 0, 1);
+      hudPhase = "Dropped";
       hudKeys = [
         { label: fmtKey(dragEndPlan.keys[0]), fresh: false },
         { label: fmtKey(dragEndPlan.keys[1]), fresh: false },
         { label: "Space", fresh: false },
       ];
-      if (t < 10040) {
+      if (t < 4890) {
         ripple = {
           x: dragEndPlan.landingPoint.x,
           y: dragEndPlan.landingPoint.y,
-          progress: clamp((t - 9680) / 360, 0, 1),
-          color: "#34d399",
+          progress: clamp((t - 4650) / 240, 0, 1),
         };
       }
     }
 
-    // Subtle loop fade back to clean start
-    if (t >= 10620) {
-      const p = easeInOutCubic((t - 10620) / 180);
-      resetVeilOpacity = p * 0.65;
+    if (t >= 5280) {
+      resetVeilOpacity = easeInOutCubic((t - 5280) / 120) * 0.75;
     }
 
     return {
@@ -461,83 +441,123 @@
 </script>
 
 <div
-  class="relative overflow-hidden select-none"
-  style="width:1200px;height:675px;background:radial-gradient(circle at 18% 16%, #2b344d 0%, #161926 48%, #0d0f17 100%);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Inter','Segoe UI',sans-serif;"
+  class="relative select-none overflow-hidden"
+  style="width:1200px;height:675px;background:#eaeaea;color:#2c2c2c;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;"
 >
-  <!-- Ambient Wallpaper Glows -->
+  <!-- Architectural Drafting Paper Grid -->
   <div
-    class="pointer-events-none absolute -top-28 -right-24 h-80 w-80 rounded-full opacity-30 blur-3xl"
-    style="background:radial-gradient(circle, #60a5fa, transparent 70%);"
-  ></div>
-  <div
-    class="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full opacity-25 blur-3xl"
-    style="background:radial-gradient(circle, #818cf8, transparent 70%);"
+    class="pointer-events-none absolute inset-0"
+    style="background-image:linear-gradient(to right, rgba(0,0,0,0.036) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.036) 1px, transparent 1px);background-size:48px 48px;"
   ></div>
 
-  <!-- Top System Menu Bar -->
+  <!-- Top Light System Menu Bar -->
   <div
-    class="flex h-[34px] items-center justify-between border-b border-white/10 bg-black/40 px-5 text-[12px] font-medium text-white/85"
+    class="flex h-[34px] items-center justify-between border-b border-[#d4d4d4] bg-[#f5f5f5] px-5 text-[12px] text-[#444444]"
   >
     <div class="flex items-center gap-4">
-      <div class="flex items-center gap-2 font-bold text-white">
-        <span
-          class="inline-flex h-4 w-4 items-center justify-center rounded bg-white/90 text-[10px] font-black text-zinc-950"
+      <div class="flex items-center gap-2 font-medium text-[#222222]">
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 512 512"
+          fill="none"
+          aria-hidden="true"
         >
-          #
-        </span>
+          <rect x="16" y="16" width="480" height="480" rx="92" fill="#E2E2E2" />
+          <line
+            x1="176"
+            y1="88"
+            x2="176"
+            y2="424"
+            stroke="#777777"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <line
+            x1="336"
+            y1="88"
+            x2="336"
+            y2="424"
+            stroke="#777777"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <line
+            x1="88"
+            y1="176"
+            x2="424"
+            y2="176"
+            stroke="#777777"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <line
+            x1="88"
+            y1="336"
+            x2="424"
+            y2="336"
+            stroke="#777777"
+            stroke-width="56"
+            stroke-linecap="round"
+          />
+          <circle cx="256" cy="256" r="30" fill="#777777" />
+        </svg>
         <span>Clickey</span>
       </div>
-      <span class="text-white/50">File</span>
-      <span class="text-white/50">Edit</span>
-      <span class="text-white/50">Workspace</span>
+      <span class="text-[#7a7a7a]">File</span>
+      <span class="text-[#7a7a7a]">Edit</span>
+      <span class="text-[#7a7a7a]">Workspace</span>
     </div>
-    <div class="flex items-center gap-3 text-[11px] text-white/70">
+    <div class="flex items-center gap-3 text-[11px] text-[#666666]">
       <span
-        class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-medium text-white/90"
+        class="inline-flex items-center gap-1.5 rounded-[3px] border border-[#d4d4d4] bg-[#ffffff] px-2.5 py-0.5 font-mono text-[10px] text-[#333333]"
       >
         <span
           class="h-1.5 w-1.5 rounded-full"
-          style={`background:${scene.runtime ? "#34d399" : "#a1a1aa"};`}
+          style={`background:${scene.runtime ? "#222222" : "#b5b5b5"};`}
         ></span>
         <span>{scene.activeAction === "drag" ? "Drag" : "Left Click"}</span>
       </span>
-      <span class="font-mono">09:41</span>
+      <span class="font-mono text-[#777777]">09:41</span>
     </div>
   </div>
 
-  <!-- Centered Desktop App Window (fixed geometry so targets are pixel-exact) -->
+  <!-- Centered Light Minimalist Desktop App Window -->
   <div
-    class="absolute overflow-hidden rounded-2xl border border-white/15 text-zinc-100 shadow-[0_28px_72px_rgba(0,0,0,0.62)]"
-    style="left:76px;top:64px;width:1048px;height:520px;background:rgba(20,23,34,0.94);"
+    class="absolute overflow-hidden rounded-[8px] border border-[#cccccc] bg-[#ffffff] text-[#2c2c2c] shadow-[0_20px_50px_rgba(0,0,0,0.08)]"
+    style="left:76px;top:64px;width:1048px;height:520px;"
   >
     <!-- Window Titlebar -->
     <div
-      class="flex h-[48px] items-center justify-between border-b border-white/10 bg-white/[0.03] px-5"
+      class="flex h-[48px] items-center justify-between border-b border-[#e5e5e5] bg-[#f8f8f8] px-5"
     >
       <div class="flex items-center gap-3.5">
         <div class="flex items-center gap-2">
-          <span class="h-3 w-3 rounded-full bg-rose-400/90"></span>
-          <span class="h-3 w-3 rounded-full bg-amber-400/90"></span>
-          <span class="h-3 w-3 rounded-full bg-emerald-400/90"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-[#cccccc]"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-[#bbbbbb]"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-[#aaaaaa]"></span>
         </div>
-        <span class="text-[14px] font-semibold tracking-tight text-white">
+        <span class="text-[14px] font-medium tracking-tight text-[#222222]">
           Clickey Workspace
         </span>
         <span
-          class="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-zinc-300"
+          class="rounded-[3px] border border-[#dcdcdc] bg-[#ffffff] px-2 py-0.5 font-mono text-[10px] text-[#777777]"
         >
           main
         </span>
       </div>
 
-      <div class="flex items-center gap-2.5 text-[12px]">
+      <div class="flex items-center gap-2.5 font-mono text-[11px]">
         <span
-          class="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1 text-zinc-300"
+          class="rounded-[3px] border border-[#e0e0e0] bg-[#ffffff] px-2.5 py-1 text-[#666666]"
         >
           15×15 Combo → 3×5 Fine
         </span>
         <span
-          class="rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-300"
+          class="rounded-[3px] border px-2.5 py-1 font-medium"
+          style={scene.task1Done && scene.cardState === "done"
+            ? "border-color:#333333;background:#333333;color:#ffffff;"
+            : "border-color:#d4d4d4;background:#f2f2f2;color:#444444;"}
         >
           {scene.task1Done && scene.cardState === "done"
             ? "2 / 2 Done"
@@ -552,109 +572,113 @@
     <div class="relative h-[472px] w-full">
       <!-- Left Pane: Tasks -->
       <div
-        class="absolute border-r border-white/10 p-6"
+        class="absolute border-r border-[#e8e8e8] p-6"
         style="left:0;top:0;width:430px;height:472px;"
       >
         <div class="mb-4 flex items-center justify-between">
           <span
-            class="text-[12px] font-semibold uppercase tracking-wider text-zinc-400"
+            class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#777777]"
           >
             Checklist
           </span>
-          <span class="font-mono text-[11px] text-zinc-500">3 items</span>
+          <span class="font-mono text-[11px] text-[#999999]">3 items</span>
         </div>
 
         <div class="space-y-3">
-          <!-- Task 1: Exact center aligns with TASK1_TARGET (298, 248) -->
+          <!-- Task 1: Center aligns with TASK1_TARGET (265, 199) -->
           <div
-            class="flex h-[58px] items-center gap-3.5 rounded-xl border px-4"
+            class="flex h-[58px] items-center gap-3.5 rounded-[5px] border px-4"
             style={scene.task1Done
-              ? `border-color:rgba(52,211,153,${0.45 + scene.task1Flash * 0.45});background:rgba(16,185,129,${0.14 + scene.task1Flash * 0.14});box-shadow:0 0 ${Math.round(scene.task1Flash * 24)}px rgba(52,211,153,0.35);`
-              : "border-color:rgba(255,255,255,0.12);background:rgba(255,255,255,0.045);"}
+              ? `border-color:${scene.task1Flash > 0.1 ? "#333333" : "#cccccc"};background:${scene.task1Flash > 0.1 ? "#eaeaea" : "#f4f4f4"};`
+              : "border-color:#dfdfdf;background:#fafafa;"}
           >
             <div
-              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[12px] font-bold"
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border text-[12px] font-bold"
               style={scene.task1Done
-                ? "border-color:#34d399;background:#34d399;color:#09090b;"
-                : "border-color:#71717a;color:transparent;"}
+                ? "border-color:#2c2c2c;background:#2c2c2c;color:#ffffff;"
+                : "border-color:#bbbbbb;background:#ffffff;color:transparent;"}
             >
               ✓
             </div>
             <div class="min-w-0">
               <div
-                class="text-[14px] font-semibold"
+                class="text-[14px] font-medium"
                 style={scene.task1Done
-                  ? "color:#a7f3d0;text-decoration:line-through;"
-                  : "color:#fafafa;"}
+                  ? "color:#777777;text-decoration:line-through;"
+                  : "color:#222222;"}
               >
                 Approve PR #42 — Grid Engine
               </div>
-              <div class="text-[11px] text-zinc-400">
+              <div class="font-mono text-[11px] text-[#888888]">
                 3 keystrokes · precision left click
               </div>
             </div>
           </div>
 
           <div
-            class="flex h-[58px] items-center gap-3.5 rounded-xl border border-white/10 bg-white/[0.03] px-4"
+            class="flex h-[58px] items-center gap-3.5 rounded-[5px] border border-[#e6e6e6] bg-[#fcfcfc] px-4"
           >
             <div
-              class="h-5 w-5 shrink-0 rounded-md border border-zinc-600"
+              class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
             ></div>
             <div>
-              <div class="text-[14px] font-medium text-zinc-200">
+              <div class="text-[14px] font-normal text-[#3c3c3c]">
                 Review overlay contrast presets
               </div>
-              <div class="text-[11px] text-zinc-500">UI · Appearance</div>
+              <div class="font-mono text-[11px] text-[#999999]">
+                UI · Appearance
+              </div>
             </div>
           </div>
 
           <div
-            class="flex h-[58px] items-center gap-3.5 rounded-xl border border-white/10 bg-white/[0.03] px-4"
+            class="flex h-[58px] items-center gap-3.5 rounded-[5px] border border-[#e6e6e6] bg-[#fcfcfc] px-4"
           >
             <div
-              class="h-5 w-5 shrink-0 rounded-md border border-zinc-600"
+              class="h-5 w-5 shrink-0 rounded-[3px] border border-[#cccccc] bg-[#ffffff]"
             ></div>
             <div>
-              <div class="text-[14px] font-medium text-zinc-200">
+              <div class="text-[14px] font-normal text-[#3c3c3c]">
                 Verify macOS & Wayland builds
               </div>
-              <div class="text-[11px] text-zinc-500">CI · Release</div>
+              <div class="font-mono text-[11px] text-[#999999]">
+                CI · Release
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Compact Quick Info Box -->
+        <!-- Compact Quiet Spec Card -->
         <div
-          class="mt-6 rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-[12px] text-zinc-400"
+          class="mt-6 rounded-[5px] border border-[#e5e5e5] bg-[#f7f7f7] px-4 py-3 text-[12px] text-[#666666]"
         >
           <div class="flex items-center justify-between">
-            <span class="font-medium text-zinc-200">Smooth Move</span>
-            <span class="font-mono text-emerald-400">Enabled</span>
+            <span class="font-medium text-[#2c2c2c]">Smooth Move</span>
+            <span class="font-mono text-[11px] text-[#444444]">220 ms</span>
           </div>
-          <div class="mt-1 text-[11px] text-zinc-500">
+          <div class="mt-1 text-[11px] text-[#888888]">
             Natural curved pointer motion with layered precision.
           </div>
         </div>
       </div>
 
-      <!-- Right Pane: Two-Column Kanban Board -->
+      <!-- Right Pane: Two-Column Monochrome Kanban Board -->
       <div
         class="absolute grid grid-cols-2 gap-5 p-6"
         style="left:430px;top:0;width:618px;height:472px;"
       >
-        <!-- In Progress Column (card center aligns with DRAG_CARD_TARGET 675, 274) -->
+        <!-- In Progress Column (card center aligns with DRAG_CARD_TARGET 678, 248) -->
         <div
-          class="flex flex-col rounded-2xl border border-white/10 bg-white/[0.025] p-4"
+          class="flex flex-col rounded-[6px] border border-[#e4e4e4] bg-[#f6f6f6] p-4"
         >
           <div class="mb-4 flex items-center justify-between">
             <span
-              class="text-[12px] font-semibold uppercase tracking-wider text-zinc-400"
+              class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#777777]"
             >
               In Progress
             </span>
             <span
-              class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] text-zinc-300"
+              class="rounded-[3px] bg-[#e5e5e5] px-2 py-0.5 font-mono text-[11px] text-[#555555]"
             >
               {scene.cardState === "todo" ? "1" : "0"}
             </span>
@@ -662,48 +686,47 @@
 
           {#if scene.cardState === "todo"}
             <div
-              class="rounded-xl border border-indigo-400/50 p-4 shadow-xl"
-              style="background:linear-gradient(135deg, rgba(99,102,241,0.24), rgba(30,41,59,0.84));"
+              class="rounded-[5px] border border-[#c6c6c6] bg-[#ffffff] p-4 shadow-[0_4px_14px_rgba(0,0,0,0.05)]"
             >
               <div class="flex items-center justify-between">
                 <span
-                  class="rounded bg-indigo-400/25 px-2 py-0.5 text-[10px] font-bold tracking-wide text-indigo-200"
+                  class="rounded-[2px] bg-[#eeeeee] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-[#555555]"
                 >
                   DRAG TARGET
                 </span>
-                <span class="font-mono text-[11px] text-zinc-400">#12</span>
+                <span class="font-mono text-[11px] text-[#999999]">#12</span>
               </div>
-              <div class="mt-3 text-[15px] font-semibold text-white">
+              <div class="mt-3 text-[15px] font-medium text-[#222222]">
                 Ship v1.2 Release
               </div>
-              <p class="mt-1.5 text-[12px] leading-relaxed text-zinc-300/85">
+              <p class="mt-1.5 text-[12px] leading-relaxed text-[#666666]">
                 Two-phase drag without touching the mouse.
               </p>
             </div>
           {:else}
             <div
-              class="flex h-[132px] items-center justify-center rounded-xl border border-dashed border-white/12 text-[12px] text-zinc-500"
+              class="flex h-[132px] items-center justify-center rounded-[5px] border border-dashed border-[#d0d0d0] font-mono text-[12px] text-[#999999]"
             >
               {scene.cardState === "dragging" ? "Dragging..." : "Moved to Done"}
             </div>
           {/if}
         </div>
 
-        <!-- Done Column (drop center aligns with DONE_DROP_TARGET 960, 294) -->
+        <!-- Done Column (drop center aligns with DONE_DROP_TARGET 965, 252) -->
         <div
-          class="flex flex-col rounded-2xl border p-4"
+          class="flex flex-col rounded-[6px] border p-4"
           style={scene.cardState === "done"
-            ? `border-color:rgba(52,211,153,${0.4 + scene.doneFlash * 0.5});background:rgba(16,185,129,${0.08 + scene.doneFlash * 0.14});`
-            : "border-style:dashed;border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.02);"}
+            ? `border-color:${scene.doneFlash > 0.1 ? "#333333" : "#bcbcbc"};background:${scene.doneFlash > 0.1 ? "#eaeaea" : "#f2f2f2"};`
+            : "border-style:dashed;border-color:#cccccc;background:#fafafa;"}
         >
           <div class="mb-4 flex items-center justify-between">
             <span
-              class="text-[12px] font-semibold uppercase tracking-wider text-emerald-300/90"
+              class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#444444]"
             >
               Done
             </span>
             <span
-              class="rounded-full bg-emerald-400/15 px-2 py-0.5 font-mono text-[11px] text-emerald-300"
+              class="rounded-[3px] bg-[#e5e5e5] px-2 py-0.5 font-mono text-[11px] text-[#333333]"
             >
               {scene.cardState === "done" ? "1" : "0"}
             </span>
@@ -711,29 +734,26 @@
 
           {#if scene.cardState === "done"}
             <div
-              class="rounded-xl border border-emerald-400/50 p-4 shadow-xl"
-              style={`background:rgba(16,185,129,0.18);box-shadow:0 0 ${Math.round(scene.doneFlash * 30)}px rgba(52,211,153,0.4);`}
+              class="rounded-[5px] border border-[#999999] bg-[#ffffff] p-4 shadow-[0_6px_18px_rgba(0,0,0,0.06)]"
             >
               <div class="flex items-center justify-between">
                 <span
-                  class="rounded bg-emerald-400/25 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200"
+                  class="rounded-[2px] bg-[#2c2c2c] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-[#ffffff]"
                 >
                   DONE ✓
                 </span>
-                <span class="font-mono text-[11px] text-emerald-200/80"
-                  >#12</span
-                >
+                <span class="font-mono text-[11px] text-[#777777]">#12</span>
               </div>
-              <div class="mt-3 text-[15px] font-semibold text-white">
+              <div class="mt-3 text-[15px] font-medium text-[#222222]">
                 Ship v1.2 Release
               </div>
-              <p class="mt-1.5 text-[12px] leading-relaxed text-emerald-100/80">
+              <p class="mt-1.5 text-[12px] leading-relaxed text-[#666666]">
                 Dropped cleanly via two-phase drag.
               </p>
             </div>
           {:else}
             <div
-              class="flex h-[132px] items-center justify-center rounded-xl border border-dashed border-white/14 text-[12px] text-zinc-400"
+              class="flex h-[132px] items-center justify-center rounded-[5px] border border-dashed border-[#d6d6d6] font-mono text-[12px] text-[#888888]"
             >
               Drop Zone
             </div>
@@ -746,25 +766,27 @@
   <!-- Floating Lifted Card During Active Drag -->
   {#if scene.dragGhostPos}
     <div
-      class="pointer-events-none absolute z-20 w-[240px] rounded-xl border border-indigo-300/80 p-3.5 text-white shadow-[0_24px_56px_rgba(0,0,0,0.75)]"
-      style={`left:${scene.dragGhostPos.x}px;top:${scene.dragGhostPos.y}px;background:linear-gradient(135deg, rgba(49,46,129,0.96), rgba(24,27,48,0.96));transform:translate(-50%,-50%) rotate(1.8deg) scale(1.03);`}
+      class="pointer-events-none absolute z-20 w-[240px] rounded-[5px] border border-[#777777] bg-[#ffffff] p-3.5 text-[#222222] shadow-[0_22px_46px_rgba(0,0,0,0.18)]"
+      style={`left:${scene.dragGhostPos.x}px;top:${scene.dragGhostPos.y}px;transform:translate(-50%,-50%) rotate(1.4deg) scale(1.03);`}
     >
       <div class="flex items-center justify-between">
-        <span class="text-[10px] font-bold tracking-wide text-indigo-300">
+        <span
+          class="font-mono text-[10px] font-medium tracking-wider text-[#666666]"
+        >
           DRAGGING
         </span>
-        <span class="font-mono text-[10px] text-indigo-200/70">#12</span>
+        <span class="font-mono text-[10px] text-[#999999]">#12</span>
       </div>
-      <div class="mt-1.5 text-[14px] font-semibold">Ship v1.2 Release</div>
+      <div class="mt-1.5 text-[14px] font-medium">Ship v1.2 Release</div>
     </div>
   {/if}
 
-  <!-- Click / Drop Ripple Ring -->
+  <!-- Monochrome Click / Drop Ripple Ring -->
   {#if scene.ripple}
-    {@const diameter = 14 + easeOutCubic(scene.ripple.progress) * 52}
+    {@const diameter = 12 + easeOutCubic(scene.ripple.progress) * 48}
     <div
-      class="pointer-events-none absolute z-25 rounded-full border-2"
-      style={`left:${scene.ripple.x}px;top:${scene.ripple.y}px;width:${diameter}px;height:${diameter}px;transform:translate(-50%,-50%);border-color:${scene.ripple.color};opacity:${(1 - scene.ripple.progress) * 0.95};`}
+      class="pointer-events-none absolute z-25 rounded-full border-2 border-[#262626]"
+      style={`left:${scene.ripple.x}px;top:${scene.ripple.y}px;width:${diameter}px;height:${diameter}px;transform:translate(-50%,-50%);opacity:${(1 - scene.ripple.progress) * 0.85};`}
     ></div>
   {/if}
 
@@ -785,72 +807,73 @@
     />
   </div>
 
-  <!-- Crisp Virtual Mouse Pointer -->
+  <!-- Crisp Light-Mode Graphite Pointer -->
   <div
     class="pointer-events-none absolute z-40"
-    style={`left:${scene.pointerPos.x}px;top:${scene.pointerPos.y}px;transform:translate(-4px,-2px) scale(${scene.pointerGrabbing ? 0.92 : 1.08});`}
+    style={`left:${scene.pointerPos.x}px;top:${scene.pointerPos.y}px;transform:translate(-4px,-2px) scale(${scene.pointerGrabbing ? 0.92 : 1.06});`}
   >
     <svg
       width="26"
       height="26"
       viewBox="0 0 24 24"
       fill="none"
-      style="filter:drop-shadow(0 4px 8px rgba(0,0,0,0.6));"
+      style="filter:drop-shadow(0 2px 5px rgba(0,0,0,0.28));"
     >
       <path
         d="M4 3L18.5 11.4L11.7 13.1L8.9 19.6L4 3Z"
-        fill={scene.pointerGrabbing ? "#818cf8" : "#ffffff"}
-        stroke="#09090b"
-        stroke-width="1.6"
+        fill={scene.pointerGrabbing ? "#555555" : "#1c1c1c"}
+        stroke="#ffffff"
+        stroke-width="1.8"
         stroke-linejoin="round"
       />
     </svg>
   </div>
 
-  <!-- Floating Bottom Keycap HUD -->
+  <!-- Floating Light Stationery Keycap HUD -->
   <div
     class="pointer-events-none absolute bottom-[18px] left-1/2 z-50 -translate-x-1/2"
   >
     <div
-      class="flex items-center gap-3.5 rounded-2xl border border-white/15 bg-zinc-950/90 px-4 py-2 text-white shadow-[0_14px_38px_rgba(0,0,0,0.65)]"
+      class="flex items-center gap-3.5 rounded-[6px] border border-[#c8c8c8] px-4 py-2 text-[#2c2c2c] shadow-[0_10px_28px_rgba(0,0,0,0.12)]"
+      style="background:rgba(250,250,250,0.96);"
     >
-      <div class="flex items-center gap-2 pr-3 border-r border-white/15">
+      <div class="flex items-center gap-2 border-r border-[#dcdcdc] pr-3">
         <span
           class="h-2 w-2 rounded-full"
-          style={`background:${scene.runtime ? "#34d399" : "#818cf8"};`}
+          style={`background:${scene.runtime ? "#222222" : "#999999"};`}
         ></span>
         <span
-          class="text-[12px] font-semibold tracking-tight text-zinc-100 whitespace-nowrap"
+          class="whitespace-nowrap font-mono text-[11px] font-medium tracking-wide text-[#444444]"
         >
           {scene.hudPhase}
         </span>
       </div>
 
-      <div class="flex items-center gap-1.5 min-w-[160px] justify-center">
+      <div class="flex min-w-[155px] items-center justify-center gap-1.5">
         {#if scene.hudKeys.length > 0}
           {#each scene.hudKeys as keyItem, idx (idx)}
             <span
-              class="inline-flex h-[26px] min-w-[28px] items-center justify-center rounded-md border px-2 font-mono text-[12px] font-bold"
+              class="inline-flex h-[25px] min-w-[26px] items-center justify-center rounded-[3px] border px-2 font-mono text-[12px] font-semibold"
               style={keyItem.fresh
-                ? "border-color:#fafafa;background:#fafafa;color:#09090b;box-shadow:0 0 0 3px rgba(255,255,255,0.2);"
-                : "border-color:rgba(255,255,255,0.22);background:rgba(255,255,255,0.1);color:#f4f4f5;"}
+                ? "border-color:#262626;background:#262626;color:#ffffff;"
+                : "border-color:#cccccc;background:#ffffff;color:#333333;box-shadow:0 1px 0 #d0d0d0;"}
             >
               {keyItem.label}
             </span>
           {/each}
         {:else}
-          <span class="text-[11px] font-medium text-zinc-400">
-            ⌘ ; to activate Clickey
+          <span class="font-mono text-[11px] text-[#888888]">
+            ⌘ ; to activate
           </span>
         {/if}
       </div>
     </div>
   </div>
 
-  <!-- Seamless Loop Reset Fade -->
+  <!-- Seamless Light Paper Loop Reset -->
   {#if scene.resetVeilOpacity > 0.001}
     <div
-      class="pointer-events-none absolute inset-0 z-50 bg-[#0d0f17]"
+      class="pointer-events-none absolute inset-0 z-50 bg-[#eaeaea]"
       style={`opacity:${scene.resetVeilOpacity};`}
     ></div>
   {/if}
