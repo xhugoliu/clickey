@@ -1,5 +1,9 @@
 <a id="zh"></a>
 
+<div align="center">
+
+<img src="./src-tauri/icons/icon-source.svg" width="88" height="88" alt="Clickey">
+
 # Clickey
 
 <p align="center"><a href="#en">English</a></p>
@@ -8,7 +12,9 @@
 
 ![Clickey 交互演示](./screenshots/clickey-demo.webp)
 
-<p align="center"><a href="https://xhugoliu.github.io/clickey/">在线体验 ↗</a></p>
+[在线体验 ↗](https://xhugoliu.github.io/clickey/)
+
+</div>
 
 ## 功能概览
 
@@ -154,6 +160,10 @@ GitHub Actions 会强校验标签与 5 个版本文件一致，测试并构建 A
 
 <a id="en"></a>
 
+<div align="center">
+
+<img src="./src-tauri/icons/icon-source.svg" width="88" height="88" alt="Clickey">
+
 # Clickey
 
 <p align="center"><a href="#zh">简体中文</a></p>
@@ -162,7 +172,9 @@ Use layered grids and muscle memory to reduce back-and-forth switching between k
 
 ![Clickey Demo](./screenshots/clickey-demo.webp)
 
-<p align="center"><a href="https://xhugoliu.github.io/clickey/">Try Online ↗</a></p>
+[Try Online ↗](https://xhugoliu.github.io/clickey/)
+
+</div>
 
 ## Highlights
 
