@@ -1,14 +1,25 @@
 <a id="zh"></a>
 
+<p align="center">
+  <img src="./src-tauri/icons/icon-source.svg" width="88" height="88" alt="Clickey" />
+</p>
+
+<h1 align="center">Clickey</h1>
+
+<p align="center">
+  用<strong>分层网格与肌肉记忆</strong>，让键盘直接接管光标定位与点击<br />
+  <sub>多级网格收缩 · 左/右/中键与两段式拖动 · 多显示器切换 · 内置 Playground 与 Settings 窗口</sub>
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="#en">English</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <code>macOS</code> · <code>Windows</code> · <code>Linux</code> · <code>Tauri 2</code> · <code>MIT</code>
+</p>
+
+---
+
 <div align="center">
-
-<img src="./src-tauri/icons/icon-source.svg" width="88" height="88" alt="Clickey">
-
-# Clickey
-
-<p align="center"><a href="#en">English</a></p>
-
-用分层网格和肌肉记忆，减少手腕在鼠标与键盘之间来回切换。
 
 ![Clickey 交互演示](./screenshots/clickey-demo.webp)
 
@@ -110,15 +121,26 @@ bash scripts/install-gnome.sh
 
 <a id="en"></a>
 
+<p align="center">
+  <img src="./src-tauri/icons/icon-source.svg" width="88" height="88" alt="Clickey" />
+</p>
+
+<h1 align="center">Clickey</h1>
+
+<p align="center">
+  Use <strong>layered grids and muscle memory</strong> to drive cursor targeting from the keyboard<br />
+  <sub>Multi-Step Grid Narrowing · Click &amp; Two-Phase Drag · Multi-Monitor Switching · Built-in Playground &amp; Settings</sub>
+</p>
+
+<p align="center">
+  <a href="#zh">简体中文</a> · <strong>English</strong>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <code>macOS</code> · <code>Windows</code> · <code>Linux</code> · <code>Tauri 2</code> · <code>MIT</code>
+</p>
+
+---
+
 <div align="center">
-
-<img src="./src-tauri/icons/icon-source.svg" width="88" height="88" alt="Clickey">
-
-# Clickey
-
-<p align="center"><a href="#zh">简体中文</a></p>
-
-Use layered grids and muscle memory to reduce back-and-forth switching between keyboard and mouse.
 
 ![Clickey Demo](./screenshots/clickey-demo.webp)
 
